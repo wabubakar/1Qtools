@@ -65,8 +65,11 @@ crashes to the licence screen. A fresh official copy plus a valid licence
 is the only way to run 1QTools.
 
 Your licence key is stored only in `licence.json` on your server (mode
-0600, git-ignored) — never commit it. To buy or renew a licence, contact
-1QUANT via https://1quant.dev.
+0600, git-ignored) — never commit it. To buy a licence, visit
+https://1quant.dev/buy-licence/ — choose 1QTools, enter your exact domain,
+pay by UPI and submit the UTR; your licence key is emailed after payment
+verification. For renewal, use the secure payment link in your renewal email
+or contact 1QUANT via https://1quant.dev.
 
 > Note: binary image assets are not included in this source snapshot.
 
