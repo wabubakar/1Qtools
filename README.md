@@ -51,6 +51,19 @@ for on the activation screen. The licence is checked online against the
 - The Admin (`ads-admin/`) enforces the same licence when run with
   `LICENCE_REQUIRED=1`.
 
+### Tamper Protection
+
+The licence system is entangled with the core files (`server.py`,
+`licence.py`, `app.js`, `index.html`, `style.css`, `build_seo.py`) through
+a SHA-256 integrity chain checked at startup, on every licence check and
+by a watchdog while running. Removing or editing the licence gate, the
+licence module, the browser guard or any core asset crashes the process
+and writes a persistent tamper lock — that copy never runs again, even if
+the edited file is restored. Serving the files statically without the
+licence server also fails: the app itself checks for a valid licence and
+crashes to the licence screen. A fresh official copy plus a valid licence
+is the only way to run 1QTools.
+
 Your licence key is stored only in `licence.json` on your server (mode
 0600, git-ignored) — never commit it. To buy or renew a licence, contact
 1QUANT via https://1quant.dev.

@@ -21,3 +21,4 @@ __pycache__/
 
 # Licence config (key + device secret — never commit)
 licence.json
+.licence-tamper-lock

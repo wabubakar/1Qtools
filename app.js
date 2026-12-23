@@ -1,4 +1,30 @@
 "use strict";
+/* 1QUANT licence guard: this copy only runs behind the licence-protected
+   server.py with a valid 1QTools licence. Served statically, copied without
+   the licence system, or with the licence removed, the app crashes to the
+   licence screen instead of running. The owner's licensed domain
+   (1qtools.com) is exempt because that deployment is licence-bound. */
+(function(){
+  if(/^(www\.)?1qtools\.com$/i.test(location.hostname))return;
+  document.documentElement.style.visibility="hidden";
+  function crash(){
+    document.documentElement.style.visibility="visible";
+    document.documentElement.innerHTML='<head><title>1QTools — Licence Required</title></head>'+
+    '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;'+
+    'background:#050b1d;color:#eef2ff;font-family:system-ui,sans-serif;padding:20px;text-align:center">'+
+    '<main><div style="font-size:34px;font-weight:800">1QTools</div>'+
+    '<p style="color:#aeb9dd;line-height:1.6;max-width:420px">This copy of 1QTools is licence-protected by 1QUANT '+
+    'and cannot run without a valid licence. Run it through the official licence-protected server '+
+    'and activate your licence key.</p>'+
+    '<p><a href="https://1quant.dev" style="color:#7dd3fc">1QUANT — Beyond The Next Dimension</a></p></main></body>';
+    throw new Error("1QTools licence required");
+  }
+  fetch("/health",{cache:"no-store"}).then(function(r){return r.json();})
+    .then(function(d){
+      if(d&&d.licence_valid===true){document.documentElement.style.visibility="visible";}
+      else crash();
+    }).catch(crash);
+})();
 /* 1QTools by 1QUANT — all tools run locally in the browser. */
 /* Error log: real visitor browser errors go to the Admin Bug Log
    (message + page path only, max 5 per session, third-party filtered). */

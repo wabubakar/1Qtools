@@ -16,7 +16,7 @@ shows the public 1QUANT payment page so it can be renewed.
 Environment: PORT, HOST (default 0.0.0.0), LICENCE_CONFIG (path of
 licence.json, default next to this file).
 """
-import html, mimetypes, os, pathlib, threading, time
+import hashlib, html, mimetypes, os, pathlib, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -28,8 +28,39 @@ PORT = int(os.environ.get("PORT", "8080"))
 HOST = os.environ.get("HOST", "0.0.0.0")
 RECHECK_SECONDS = 300
 
+# Pin of the official licence module. Deleting or editing licence.py (or
+# this gate) breaks the hash chain in licence.INTEGRITY and the process
+# crashes permanently instead of running unlicensed.
+EXPECTED_LICENCE_SHA256 = "d0c11b47e4034a5a4c8bcd3e9d6fc551fc383d1316c5ff6a2686173289153244"
+
 _state = {"valid": False, "status": "checking", "message": "", "last_check": 0}
 _lock = threading.Lock()
+
+
+def _fatal_tamper(reason):
+    print(f"FATAL: 1QTools licence integrity check failed ({reason}). "
+          "This copy is permanently disabled. Obtain a fresh official "
+          "copy from 1QUANT and activate a valid licence.", file=sys.stderr)
+    os._exit(78)
+
+
+def _verify_integrity_or_crash():
+    try:
+        digest = hashlib.sha256((ROOT / "licence.py").read_bytes()).hexdigest()
+    except Exception:
+        _fatal_tamper("licence module missing")
+    if digest != EXPECTED_LICENCE_SHA256:
+        _fatal_tamper("licence module modified")
+    ok, reason = licence.verify_integrity(ROOT)
+    if not ok:
+        _fatal_tamper(reason)
+
+
+def _watchdog():
+    # Tampering while running crashes the whole process, permanently.
+    while True:
+        time.sleep(30)
+        _verify_integrity_or_crash()
 
 
 def refresh_state(force=False):
@@ -38,6 +69,9 @@ def refresh_state(force=False):
                 and _state.get("status") != "checking":
             return dict(_state)
     st = licence.check(ROOT)
+    if st.get("status") == "tampered" or \
+            st.get("integrity_token") != licence.integrity_token(st.get("status")):
+        _fatal_tamper("licence state failed integrity verification")
     with _lock:
         _state.update(st)
         return dict(_state)
@@ -195,6 +229,8 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    _verify_integrity_or_crash()
+    threading.Thread(target=_watchdog, daemon=True).start()
     st = refresh_state(force=True)
     print(f"1QTools licence: {'ACTIVE' if st['valid'] else 'LOCKED'} "
           f"({st['status']}) — {st.get('message','')}")

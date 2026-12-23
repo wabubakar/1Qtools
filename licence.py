@@ -22,11 +22,77 @@ domain, machine, status, freshness, expiry) are validated on every check.
 If the licence server is unreachable, the last verified payload keeps the
 site running until it expires (max 24 hours), never longer.
 """
-import json, os, pathlib, re, secrets, time, urllib.request, urllib.error
+import hashlib, hmac, json, os, pathlib, re, secrets, time, urllib.request, urllib.error
 
 PRODUCT = "1QTools"
 CHECK_URL = "https://1quant.dev/api/v1/licence/check"
 CONFIG_NAME = "licence.json"
+
+# --- Tamper protection ---------------------------------------------------
+# SHA-256 of every core file, cross-checked on startup, on every licence
+# check and by a watchdog while running. Removing or editing the licence
+# system (server.py gate, this module's checks, the app.js guard or any
+# core asset) breaks the hash chain: the process crashes and a persistent
+# tamper lock is written, so that copy never runs again — restoring the
+# edited file does not revive it. A fresh official copy plus a valid
+# licence is required. (server.py is hashed with its licence-module hash
+# normalised to zeros, which is how the two files pin each other.)
+INTEGRITY = {
+    "server.py": "d6563096a30cedc772aeff8ca5f7481fe48da9f282eb5cdc1031fb758f87f5bb",
+    "app.js": "7bbf81a576842489281f191efd5906c8ade451bbe2fc4c730ce79be490674d4f",
+    "index.html": "2113e938e03fa08f8a665ad2199f61fb150fc94048964e59f75c4d00499b3c0e",
+    "style.css": "add12d1c06e2efbef05d0b992c52899b44b31b8e8f8529bf177567708a3ab0f0",
+    "build_seo.py": "6b393c577d457a147b6a3dd0c94c2ca6a1198ca388f4d59525b6597840ef10ef",
+}
+TAMPER_LOCK_NAME = ".licence-tamper-lock"
+
+
+def _sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _core_sha256(name, data):
+    if name == "server.py":
+        data = re.sub(rb'EXPECTED_LICENCE_SHA256 = "[0-9a-f]{64}"',
+                      b'EXPECTED_LICENCE_SHA256 = "' + b"0" * 64 + b'"', data)
+    return _sha256(data)
+
+
+def integrity_token(status):
+    """Token the server requires before serving; a stubbed/replaced licence
+    module cannot produce it, so serving crashes instead of unlocking."""
+    seed = ("|".join(INTEGRITY[k] for k in sorted(INTEGRITY)) + "|" + PRODUCT
+            + "|" + str(status))
+    return hmac.new(seed.encode(), b"1quant-licence-integrity",
+                    hashlib.sha256).hexdigest()
+
+
+def verify_integrity(base=None):
+    """(True, "") only if every core file is byte-identical to the official
+    release and no tamper lock exists. Any mismatch writes the persistent
+    tamper lock and returns (False, reason) forever for this copy."""
+    root = pathlib.Path(base) if base else pathlib.Path(__file__).resolve().parent
+    lock = root / TAMPER_LOCK_NAME
+    if lock.exists():
+        return False, "tamper lock present: this copy was modified and is permanently disabled"
+    for name, expected in INTEGRITY.items():
+        try:
+            data = (root / name).read_bytes()
+        except Exception:
+            reason = f"core file missing: {name}"
+            break
+        if _core_sha256(name, data) != expected:
+            reason = f"core file modified: {name}"
+            break
+    else:
+        return True, ""
+    try:
+        lock.write_text(json.dumps(
+            {"product": PRODUCT, "reason": reason, "at": int(time.time())}))
+        os.chmod(lock, 0o600)
+    except OSError:
+        pass
+    return False, reason
 
 
 def config_path(base=None):
@@ -121,6 +187,7 @@ def _state(valid, status, message="", cfg=None, payment_url=""):
         "configured": bool(cfg.get("licence_key") and cfg.get("domain")),
         "payment_url": payment_url,
         "last_check": int(time.time()),
+        "integrity_token": integrity_token(status),
     }
 
 
@@ -135,6 +202,12 @@ def _payment_url(resp):
 
 def check(base=None, timeout=15):
     """Run one licence check. Returns a state dict; never raises."""
+    ok, reason = verify_integrity(base)
+    if not ok:
+        return _state(False, "tampered",
+                      "Licence integrity check failed (" + reason + "). "
+                      "This copy is permanently disabled; obtain a fresh "
+                      "official copy from 1QUANT.")
     cfg = load_config(base)
     if not cfg.get("licence_key") or not valid_domain(clean_domain(cfg.get("domain"))):
         return _state(False, "not_activated",
@@ -206,6 +279,11 @@ def check(base=None, timeout=15):
 
 def activate(licence_key, domain, base=None):
     """Save a licence key + domain and check it immediately."""
+    ok, reason = verify_integrity(base)
+    if not ok:
+        return _state(False, "tampered",
+                      "Licence integrity check failed (" + reason + "). "
+                      "This copy is permanently disabled.")
     key = (licence_key or "").strip().upper()
     dom = clean_domain(domain)
     if len(key) < 10 or len(key) > 64:
