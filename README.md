@@ -27,7 +27,33 @@ git clone https://github.com/wabubakar/1qtools.git
 cd 1qtools
 ```
 
-Serve the folder with any static web server.
+## Licence Required
+
+1QTools is licence-protected software by 1QUANT. A cloned copy does not run
+without a valid **1QTools licence** issued by 1QUANT:
+
+```bash
+python3 build_seo.py   # generate dist/ tool pages
+python3 server.py      # serve on PORT (default 8080)
+```
+
+Open the site and enter your licence key + the exact domain it was issued
+for on the activation screen. The licence is checked online against the
+1QUANT Licence System (Post-Quantum ML-DSA-87 signed, RSA nowhere):
+
+- **Product-bound** — only a licence issued for 1QTools unlocks 1QTools.
+- **Domain-bound** — 1 licence = 1 domain (exact host only).
+- **Machine-bound** — first activation binds the licence to that machine;
+  copying the key elsewhere does not work. Seat limit applies.
+- **Expiry / suspend / revoke** — re-checked every 5 minutes; an expired,
+  suspended or revoked licence locks the site again automatically, with a
+  renewal payment link when payment is due.
+- The Admin (`ads-admin/`) enforces the same licence when run with
+  `LICENCE_REQUIRED=1`.
+
+Your licence key is stored only in `licence.json` on your server (mode
+0600, git-ignored) — never commit it. To buy or renew a licence, contact
+1QUANT via https://1quant.dev.
 
 > Note: binary image assets are not included in this source snapshot.
 

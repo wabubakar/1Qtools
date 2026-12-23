@@ -18,6 +18,30 @@ try:
 except Exception:
     bot_agent = None
 
+# ---- 1QTools licence gate (1QUANT Licence System) ----
+# A cloned deployment runs with LICENCE_REQUIRED=1 (and licence.json created
+# by server.py activation): the Admin then stays locked until the 1QTools
+# licence for the exact domain is active. The owner's live deployment does
+# not set the flag, so it is never locked by this code alone.
+try:
+    import sys as _sys
+    _sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+    import licence as _licence
+except Exception:
+    _licence = None
+_LICENCE_STATE = {"valid": False, "status": "checking", "last_check": 0}
+def licence_gate_ok():
+    if os.environ.get("LICENCE_REQUIRED", "") not in ("1", "true", "True"):
+        return True
+    if _licence is None:
+        return False
+    if time.time() - _LICENCE_STATE.get("last_check", 0) < 300 and \
+            _LICENCE_STATE.get("status") != "checking":
+        return bool(_LICENCE_STATE.get("valid"))
+    st = _licence.check(pathlib.Path(__file__).resolve().parent.parent)
+    _LICENCE_STATE.update(st)
+    return bool(st.get("valid"))
+
 DATA = pathlib.Path(os.environ.get("ADS_DATA", "/opt/quanttools-ads"))
 WEB = pathlib.Path(os.environ.get("ADS_WEB", "/var/www/quanttools"))
 PORT = int(os.environ.get("ADS_PORT", "3600"))
@@ -1508,6 +1532,13 @@ class H(BaseHTTPRequestHandler):
         saare tools use karke test karta hai.</p></div>'''
 
     def do_GET(self):
+        if not licence_gate_ok():
+            return self.send_html(f'''<div class="card"><h2>Licence Required</h2>
+            <p class="note">This copy of 1QTools is licence-protected. The Admin is locked
+            until a valid 1QTools licence from 1QUANT is activated for this domain
+            (status: {html.escape(str(_LICENCE_STATE.get("status", "locked")))}).
+            Activate it from the site activation screen, then reload this page.</p>
+            <p class="note">Post-Quantum ML-DSA-87 Protected · Developed by 1QUANT</p></div>''', 402)
         if self.path.split("?")[0].rstrip("/").endswith(("error-log", "visitor-log", "backlink-fetch")):
             # Public beacon endpoint is POST-only; never show Admin here.
             self.send_response(404); self.send_header("Cache-Control", "no-store")
@@ -1666,6 +1697,13 @@ class H(BaseHTTPRequestHandler):
         self.send_html(body, app=True)
 
     def do_POST(self):
+        if not licence_gate_ok():
+            data = json.dumps({"ok": False, "error": "1QTools licence required. "
+                               "Activate a valid 1QTools licence from 1QUANT."}).encode()
+            self.send_response(402)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers(); self.wfile.write(data); return
         path = self.path.split("?")[0].rstrip("/").split("/")[-1]
         if path == "backlink-fetch":
             # Public Backlink Generator AI Auto Fill. Fetches only public
