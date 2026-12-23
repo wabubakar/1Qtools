@@ -1,0 +1,13 @@
+[Unit]
+Description=QuantTools Auto SEO Agent (daily audit + auto-fix)
+After=network.target
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+Environment=ADS_DATA=/opt/quanttools-ads
+Environment=ADS_WEB=/var/www/quanttools
+ExecStart=/usr/bin/python3 /opt/quanttools-ads/seo_agent.py --timer
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/opt/quanttools-ads /var/www/quanttools

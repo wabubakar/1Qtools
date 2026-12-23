@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1QTools — 57 Free Online Tools by 1QUANT</title>
+<meta name="description" content="1QTools (1qtools.com) offers 57 free online tools: AI chat, image compressor, background remover, PDF tools, video and audio tools, meme and GIF maker, invoice and AI resume builder, OCR, speech to text, backlink generator and more. Files are processed in your browser and never uploaded.">
+<link rel="icon" href="/tools/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/tools/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/tools/apple-touch-icon.png">
+<link rel="stylesheet" href="/tools/style.css?v=4">
+</head>
+<body>
+<header class="topbar" id="topbar">
+  <a class="brand" href="/" aria-label="1QTools home">
+    <img class="logo" src="/tools/logo.svg" alt="1QTools logo" width="42" height="42">
+    <span class="brand-text">1Q<strong>Tools</strong><small>by 1QUANT</small></span>
+  </a>
+  <nav class="topnav" aria-label="Tool categories">
+    <a href="/" data-nav="home">All Tools</a>
+    <a href="/tools/category/image/" data-nav="image">Image</a>
+    <a href="/tools/category/pdf/" data-nav="pdf">PDF</a>
+    <a href="/tools/category/video/" data-nav="video">Video</a>
+    <a href="/tools/category/audio/" data-nav="audio">Audio</a>
+    <a href="/tools/category/ai/" data-nav="ai">AI Tools</a>
+    <a href="/tools/category/text/" data-nav="text">Text</a>
+    <a href="/tools/category/business/" data-nav="business">Business</a>
+    <a href="/tools/category/dev/" data-nav="dev">Developer</a>
+    <a href="/tools/category/calc/" data-nav="calc">Calculators</a>
+  </nav>
+  <button class="menu-btn header-menu" type="button" aria-label="Open menu" aria-controls="side-drawer" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+</header>
+
+<button class="menu-btn menu-fab" id="menu-fab" type="button" aria-label="Open menu" aria-controls="side-drawer" aria-expanded="false" tabindex="-1">
+  <span></span><span></span><span></span>
+</button>
+<div class="drawer-overlay" id="drawer-overlay" hidden></div>
+<aside class="side-drawer" id="side-drawer" aria-label="Site menu" aria-hidden="true">
+  <div class="drawer-head">
+    <a class="brand" href="/" aria-label="1QTools home">
+      <img class="logo" src="/tools/logo.svg" alt="1QTools logo" width="42" height="42">
+      <span class="brand-text">1Q<strong>Tools</strong><small>by 1QUANT</small></span>
+    </a>
+    <button class="drawer-close" id="drawer-close" type="button" aria-label="Close menu">×</button>
+  </div>
+  <nav class="drawer-nav" aria-label="Tool categories">
+    <p class="drawer-label">Tools</p>
+    <a href="/" data-nav="home"><span>All Tools</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/category/image/" data-nav="image"><span>Image Tools</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/category/pdf/" data-nav="pdf"><span>PDF Tools</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/category/video/" data-nav="video"><span>Video Tools</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/category/audio/" data-nav="audio"><span>Audio Tools</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/category/ai/" data-nav="ai"><span>AI Tools</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/category/text/" data-nav="text"><span>Text Tools</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/category/business/" data-nav="business"><span>Business Tools</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/category/dev/" data-nav="dev"><span>Developer Tools</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/category/calc/" data-nav="calc"><span>Calculators</span><span aria-hidden="true">→</span></a>
+    <p class="drawer-label">Pages</p>
+    <a href="/tools/about/" data-page="about"><span>About</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/privacy/" data-page="privacy"><span>Privacy Policy</span><span aria-hidden="true">→</span></a>
+    <a href="/tools/terms/" data-page="terms"><span>Terms</span><span aria-hidden="true">→</span></a>
+    <a href="https://1quant.dev/contact"><span>Contact</span><span aria-hidden="true">↗</span></a>
+  </nav>
+  <p class="drawer-note">Free tools that run in your browser. Your files stay on your device.</p>
+</aside>
+
+<main id="app">
+  <section id="home-view">
+    <div class="hero">
+      <h1>1QTools Free Online Tools,<br><span class="grad">Fast &amp; Private</span></h1>
+      <p><strong>1QTools</strong> lets you chat with AI, compress images, videos and audio, merge PDFs, remove backgrounds with AI, make memes and GIFs, build invoices and AI-designed resumes, extract text with OCR and convert speech to text — right in your browser. Your files never leave your device.</p>
+      <div class="searchbox">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="search" type="search" placeholder="Search tools… e.g. ai chat, compress, qr, password" autocomplete="off">
+      </div>
+      <div class="hero-stats">
+        <span><strong id="tool-count">57</strong> free tools</span>
+        <span>100% in-browser</span>
+        <span>No sign-up</span>
+        <span>No uploads</span>
+      </div>
+      <div class="share-row" data-share-row aria-label="Share 1QTools"></div>
+    </div>
+    <div class="ad-slot"><!--# include virtual="/tools/ads-slot-home-top.html" --></div>
+    <div class="chips" id="chips"></div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>No tool found. Try another search.</p>
+    <div class="ad-slot"><!--# include virtual="/tools/ads-slot-home-feed.html" --></div>
+
+    <section class="why">
+      <h2>Why 1QTools?</h2>
+      <div class="why-grid">
+        <div class="why-card"><h3>Private by design</h3><p>Every tool runs locally in your browser. Images and text are never uploaded to a server.</p></div>
+        <div class="why-card"><h3>No limits, no sign-up</h3><p>Use every tool as many times as you want. No account, no watermark, no waiting.</p></div>
+        <div class="why-card"><h3>Works on phone &amp; desktop</h3><p>A clean, fast interface that works smoothly on any screen size.</p></div>
+      </div>
+    </section>
+  </section>
+
+  <section id="tool-view" hidden>
+    <button class="back" id="back-btn">← All Tools</button>
+    <div class="tool-head">
+      <span class="tool-icon big" id="tool-icon"></span>
+      <div>
+        <h1 id="tool-title"></h1>
+        <p id="tool-desc"></p>
+      </div>
+    </div>
+    <div class="share-row share-row-tool" data-share-row aria-label="Share this tool"></div>
+    <div class="ad-slot"><!--# include virtual="/tools/ads-slot-tool-top.html" --></div>
+    <div class="tool-body" id="tool-body"></div>
+    <div class="ad-slot"><!--# include virtual="/tools/ads-slot-tool-bottom.html" --></div>
+    <h2 class="related-title">More tools</h2>
+    <div class="grid small" id="related"></div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-grid">
+      <section class="footer-brand" aria-label="About 1QTools">
+        <a class="brand" href="/" aria-label="1QTools home">
+          <img class="logo" src="/tools/logo.svg" alt="1QTools logo" width="42" height="42">
+          <span class="brand-text">1Q<strong>Tools</strong><small>by 1QUANT</small></span>
+        </a>
+        <p>1QTools is a free online tools website for images, PDFs, video, audio, AI and everyday work. Fast, private and no sign-up.</p>
+        <p class="foot-note">All tools run in your browser. Your files stay on your device.</p>
+      </section>
+      <nav class="footer-col" aria-label="Popular tools">
+        <h2>Popular Tools</h2>
+        <a href="/tools/ai-chat/">AI Chat</a>
+        <a href="/tools/image-compressor/">Image Compressor</a>
+        <a href="/tools/background-remover/">Background Remover</a>
+        <a href="/tools/merge-pdf/">Merge PDF</a>
+        <a href="/tools/ai-resume-builder/">AI Resume Builder</a>
+      </nav>
+      <nav class="footer-col" aria-label="Tool categories">
+        <h2>Categories</h2>
+        <a href="/tools/category/image/">Image Tools</a>
+        <a href="/tools/category/pdf/">PDF Tools</a>
+        <a href="/tools/category/ai/">AI Tools</a>
+        <a href="/tools/category/business/">Business Tools</a>
+        <a href="/tools/category/calc/">Calculators</a>
+      </nav>
+      <nav class="footer-col" aria-label="Company and legal pages">
+        <h2>Company</h2>
+        <a href="/tools/about/" data-page="about">About</a>
+        <a href="/tools/privacy/" data-page="privacy">Privacy Policy</a>
+        <a href="/tools/terms/" data-page="terms">Terms</a>
+        <a href="https://1quant.dev/contact">Contact</a>
+        <a href="https://1quant.dev" target="_blank" rel="noopener">1QUANT</a>
+      </nav>
+    </div>
+    <div class="ad-slot"><!--# include virtual="/tools/ads-slot-footer.html" --></div>
+    <div class="footer-bottom">
+      <p>© 2026 <strong>1QTools</strong> by <a href="https://1quant.dev" target="_blank" rel="noopener">1QUANT</a></p>
+      <p>Beyond The Next Dimension</p>
+      <a href="/">All Tools</a>
+    </div>
+  </div>
+</footer>
+
+<div id="toast" role="status"></div>
+<script src="/tools/vendor/qrcode.min.js?v=4"></script>
+<script src="/tools/app.js?v=4"></script>
+</body>
+</html>

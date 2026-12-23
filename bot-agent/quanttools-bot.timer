@@ -1,0 +1,8 @@
+[Unit]
+Description=Run QuantTools Daily Bot Test Agent (30 days)
+[Timer]
+OnCalendar=*-*-* 04:00:00 Asia/Kolkata
+RandomizedDelaySec=10m
+Persistent=true
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,17 @@
+[Unit]
+Description=QuantTools Daily Bot Test Agent (30-day programme)
+After=network-online.target
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+Environment=ADS_DATA=/opt/quanttools-ads
+Environment=ADS_WEB=/var/www/quanttools
+ExecStart=/usr/bin/python3 /opt/quanttools-ads/bot_agent.py --timer
+NoNewPrivileges=true
+ProtectSystem=full
+# Approval mode (owner order 2026-12-23): bot only logs design findings
+# as Waiting for approval; web root is NOT writable, so it cannot
+# redesign or change CSS by itself.
+ReadWritePaths=/opt/quanttools-ads
+TimeoutStartSec=600
