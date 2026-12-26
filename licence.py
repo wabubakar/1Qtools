@@ -17,16 +17,74 @@ A cloned copy of 1QTools does not run without a valid licence issued by
 The licence key, device secret and cached signed payload live in
 ``licence.json`` (mode 0600) next to the deployment — never in the repo.
 The check endpoint is pinned to https://1quant.dev so a fake licence
-server cannot unlock the software; the signed payload claims (product,
-domain, machine, status, freshness, expiry) are validated on every check.
-If the licence server is unreachable, the last verified payload keeps the
-site running until it expires (max 24 hours), never longer.
+server cannot unlock the software. Every payload's ML-DSA-87 signature
+is cryptographically verified (FIPS 204, via the dilithium-py library —
+see requirements.txt) and its claims (product, domain, machine, status,
+freshness, expiry) are validated on every check. The licence server's
+public key is pinned on first successful activation; a payload signed
+by any other key — including a forged cached payload — is rejected.
+If the licence server is unreachable, the last verified payload keeps
+the site running until it expires (max 24 hours), never longer, and
+only if its signature still verifies against the pinned key.
 """
 import hashlib, hmac, json, os, pathlib, re, secrets, time, urllib.request, urllib.error
 
 PRODUCT = "1QTools"
 CHECK_URL = "https://1quant.dev/api/v1/licence/check"
 CONFIG_NAME = "licence.json"
+# Optional hard pin: when 1QUANT publishes its ML-DSA-87 public key here,
+# only payloads signed by exactly this key are accepted. Until then the
+# key returned by the TLS-pinned licence endpoint on first successful
+# activation is pinned in licence.json (trust on first use) and enforced
+# on every later check, online and offline.
+PINNED_PUBLIC_KEY_HEX = ""
+ML_DSA_87_PUBLIC_KEY_BYTES = 2592
+ML_DSA_87_SIGNATURE_BYTES = 4627
+
+try:
+    from dilithium_py.ml_dsa import ML_DSA_87 as _ML_DSA_87
+except Exception:  # library not installed: fail closed, never skip verify
+    _ML_DSA_87 = None
+
+
+def _verify_signature(payload, signature_hex, public_key_hex):
+    """True only if signature_hex is a valid ML-DSA-87 (FIPS 204)
+    signature of the exact payload bytes under public_key_hex."""
+    if _ML_DSA_87 is None or not payload:
+        return False
+    try:
+        sig = bytes.fromhex((signature_hex or "").strip())
+        pub = bytes.fromhex((public_key_hex or "").strip())
+    except Exception:
+        return False
+    if len(pub) != ML_DSA_87_PUBLIC_KEY_BYTES or \
+            len(sig) != ML_DSA_87_SIGNATURE_BYTES:
+        return False
+    try:
+        return bool(_ML_DSA_87.verify(pub, payload.encode(), sig))
+    except Exception:
+        return False
+
+
+def _expected_public_key(cfg, presented_hex):
+    """The public key a payload must be signed by, or None to reject.
+    Hard pin wins; otherwise the first-use pinned key in the config;
+    otherwise (first activation) the key presented by the pinned
+    https://1quant.dev endpoint, which the caller then pins."""
+    presented = (presented_hex or "").strip().lower()
+    if PINNED_PUBLIC_KEY_HEX:
+        return presented if presented == PINNED_PUBLIC_KEY_HEX.lower() else None
+    pinned = (cfg.get("pinned_public_key") or "").strip().lower()
+    if pinned:
+        return presented if presented == pinned else None
+    return presented or None
+
+
+def _signature_unavailable(cfg=None):
+    return _state(False, "signature_unavailable",
+                  "ML-DSA-87 verification library is not installed, so the "
+                  "licence cannot be verified. Run: pip install -r "
+                  "requirements.txt (dilithium-py), then restart.", cfg)
 
 # --- Tamper protection ---------------------------------------------------
 # SHA-256 of every core file, cross-checked on startup, on every licence
@@ -38,11 +96,12 @@ CONFIG_NAME = "licence.json"
 # licence is required. (server.py is hashed with its licence-module hash
 # normalised to zeros, which is how the two files pin each other.)
 INTEGRITY = {
-    "server.py": "d6563096a30cedc772aeff8ca5f7481fe48da9f282eb5cdc1031fb758f87f5bb",
-    "app.js": "7bbf81a576842489281f191efd5906c8ade451bbe2fc4c730ce79be490674d4f",
-    "index.html": "2113e938e03fa08f8a665ad2199f61fb150fc94048964e59f75c4d00499b3c0e",
-    "style.css": "add12d1c06e2efbef05d0b992c52899b44b31b8e8f8529bf177567708a3ab0f0",
-    "build_seo.py": "6b393c577d457a147b6a3dd0c94c2ca6a1198ca388f4d59525b6597840ef10ef",
+    "server.py": "6c032e7e76fead065ab3756e208bf4170a5ec196b5b6d802acffa2d2796ee794",
+    "app.js": "84671e146646b9ea7f6a20116e370286a7183ecbbbc1bc3b7891d0a36b1dbd67",
+    "index.html": "2f5842ed5869c2c4908f85178d5dc13d6be7ef4cd6c49667e7ffd8bfda195548",
+    "style.css": "923d76287946118868b811e67bc1e198d3efa479fe8a77ad078c900b8664e62d",
+    "build_seo.py": "4918d916b4a43e0a7ce9353033cb393c32463b2c04a7e1af9f32971a421cb6a0",
+    "requirements.txt": "b167c0f4a4ae588a72a7fa09b8dfedd7fec3700f997d821e10f23dbe97076e26",
 }
 TAMPER_LOCK_NAME = ".licence-tamper-lock"
 
@@ -232,9 +291,15 @@ def check(base=None, timeout=15):
             resp = json.loads(r.read().decode() or "{}")
     except Exception:
         # Licence server unreachable: trust only the last verified payload,
-        # and only until it expires (max 24h from issue).
+        # and only until it expires (max 24h from issue). Its ML-DSA-87
+        # signature must still verify against the pinned public key, so a
+        # forged or edited cached payload is rejected.
+        if _ML_DSA_87 is None:
+            return _signature_unavailable(cfg)
         claims = _claims_ok(cfg, cfg.get("payload", ""))
-        if claims:
+        pub = _expected_public_key(cfg, cfg.get("public_key", ""))
+        if claims and pub and _verify_signature(
+                cfg.get("payload", ""), cfg.get("signature", ""), pub):
             return _state(True, "active_offline",
                           "Licence server unreachable; running on the last "
                           "verified licence payload.", cfg)
@@ -252,17 +317,24 @@ def check(base=None, timeout=15):
             return _state(False, "product_mismatch",
                           "This licence was issued for a different product. "
                           "1QTools needs a 1QTools licence from 1QUANT.", cfg)
+        if _ML_DSA_87 is None:
+            return _signature_unavailable(cfg)
         claims = _claims_ok(cfg, resp.get("payload", ""))
-        if not claims or not resp.get("signature"):
+        pub = _expected_public_key(cfg, resp.get("public_key", ""))
+        if not claims or not pub or not _verify_signature(
+                resp.get("payload", ""), resp.get("signature", ""), pub):
             cfg["payload"] = ""; cfg["signature"] = ""
             save_config(cfg, base)
             return _state(False, "signature_invalid",
-                          "Licence payload could not be verified.", cfg)
+                          "Licence payload signature could not be verified "
+                          "(ML-DSA-87).", cfg)
         if resp.get("device_secret"):
             cfg["device_secret"] = resp["device_secret"]
         cfg["payload"] = resp.get("payload", "")
         cfg["signature"] = resp.get("signature", "")
-        cfg["public_key"] = resp.get("public_key", "")
+        cfg["public_key"] = pub
+        if not cfg.get("pinned_public_key"):
+            cfg["pinned_public_key"] = pub
         cfg["algorithm"] = resp.get("algorithm", "ML-DSA-87 (FIPS 204)")
         save_config(cfg, base)
         return _state(True, resp.get("status") or "active",

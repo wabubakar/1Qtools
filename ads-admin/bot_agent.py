@@ -164,6 +164,11 @@ def clear_user_errors():
 
 # ---------------- test helpers ----------------
 
+# Renamed tools keep their original URL slug (must match app.js/seo_agent).
+SLUG_OVERRIDES = {"summarize": "ai-text-summarizer", "sentiment": "ai-sentiment-analyzer",
+                  "keywords": "ai-keyword-extractor", "imganalyze": "ai-image-analyzer",
+                  "resume": "ai-resume-builder", "enhance": "ai-photo-enhancer"}
+
 def slugify(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", " and ")).strip("-")
 
@@ -172,7 +177,8 @@ def parse_tools(app_js):
     tools = []
     for m in re.finditer(r'\{id:"([^"]+)",cat:"([^"]+)",icon:"[^"]*",name:"([^"]+)",desc:"([^"]+)"', app_js):
         tools.append({"id": m.group(1), "cat": m.group(2), "name": m.group(3),
-                      "desc": m.group(4), "slug": slugify(m.group(3))})
+                      "desc": m.group(4),
+                      "slug": SLUG_OVERRIDES.get(m.group(1), slugify(m.group(3)))})
     cats = []
     m = re.search(r"const CATS=\{([^}]+)\}", app_js)
     if m:
@@ -699,7 +705,7 @@ def _run_bot(force, source):
         and "record_visit" in admin_src and "visitors_card" in admin_src
         and "analytics_summary" in admin_src,
         "real-time visitors + top tools in Admin")
-    add("core", "backlink AI auto fill present",
+    add("core", "backlink auto fill present",
         "bl-autofill" in app_js and "/tools/backlink-fetch" in app_js
         and "bl-ai-status" in app_js and "/backlink-fetch" in app_js
         and "backlink_ai_autofill" in admin_src and "_bl_validate_url" in admin_src
@@ -721,6 +727,17 @@ def _run_bot(force, source):
         and "data-share-copy" in app_js and "renderShareRows" in app_js
         and ".share-row" in style_css and ".share-btn" in style_css,
         "native/WhatsApp/Telegram/X/Facebook/copy link on home + tools")
+
+    add("core", "honest AI labelling",
+        "AI Text Summarizer" not in app_js and "AI Resume Builder" not in app_js
+        and "AI Photo Enhancer" not in app_js and "SLUG_OVERRIDES" in app_js,
+        "rule-based tools not labelled AI; original URLs kept")
+    add("core", "CDN scripts have SRI hashes",
+        "SCRIPT_SRI" in app_js and app_js.count("sha384-") >= 6,
+        "pdf.js/Tesseract/MediaPipe/lamejs/pdf-lib/JsBarcode pinned by SRI")
+    add("core", "file size guard present",
+        "MAX_FILE_BYTES" in app_js and "too large for in-browser" in app_js,
+        "oversized files rejected with a clear message")
 
     renders = set(re.findall(r"RENDER\.([a-z0-9]+)\s*=", app_js))
     sitemap = (WEB / "sitemap.xml").read_text() if (WEB / "sitemap.xml").exists() else ""

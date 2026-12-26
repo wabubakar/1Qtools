@@ -169,7 +169,7 @@ def extract_slot(text):
 # ---------------- visitor analytics (real-time, privacy-friendly) ----------------
 # Counts real browser visits only: the public pages send a small beacon
 # (page/tool, device type, referrer host, random browser ID). The raw IP
-# is used only for an in-memory rate limit and is never stored; visitor /
+# is used only for an in-memory rate limit and is never written to disk; visitor /
 # session IDs are stored only as SHA-256 hashes. Known bots/crawlers and
 # the daily QA bot (plain HTTP, no JS) are not counted. "Live now" =
 # browsers that sent a view/heartbeat in the last 90 seconds.

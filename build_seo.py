@@ -12,7 +12,10 @@ DIST = ROOT / "dist"
 if DIST.exists(): shutil.rmtree(DIST)
 DIST.mkdir()
 for f in ["style.css", "app.js", "logo.svg", "logo.png", "favicon.svg",
-          "favicon.png", "favicon-32.png", "apple-touch-icon.png", "og.jpg"]:
+          "favicon.png", "favicon-32.png", "apple-touch-icon.png", "og.jpg",
+          "og-image.jpg", "og-pdf.jpg", "og-video.jpg", "og-audio.jpg",
+          "og-ai.jpg", "og-text.jpg", "og-business.jpg", "og-dev.jpg",
+          "og-calc.jpg"]:
     shutil.copy(ROOT / f, DIST / f)
 shutil.copytree(ROOT / "vendor", DIST / "vendor")
 seo_agent.WEB = DIST  # asset hashes + audit read from dist

@@ -1,31 +1,12 @@
 "use strict";
-/* 1QUANT licence guard: this copy only runs behind the licence-protected
-   server.py with a valid 1QTools licence. Served statically, copied without
-   the licence system, or with the licence removed, the app crashes to the
-   licence screen instead of running. The owner's licensed domain
-   (1qtools.com) is exempt because that deployment is licence-bound. */
-(function(){
-  if(/^(www\.)?1qtools\.com$/i.test(location.hostname))return;
-  document.documentElement.style.visibility="hidden";
-  function crash(){
-    document.documentElement.style.visibility="visible";
-    document.documentElement.innerHTML='<head><title>1QTools — Licence Required</title></head>'+
-    '<body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;'+
-    'background:#050b1d;color:#eef2ff;font-family:system-ui,sans-serif;padding:20px;text-align:center">'+
-    '<main><div style="font-size:34px;font-weight:800">1QTools</div>'+
-    '<p style="color:#aeb9dd;line-height:1.6;max-width:420px">This copy of 1QTools is licence-protected by 1QUANT '+
-    'and cannot run without a valid licence. Run it through the official licence-protected server '+
-    'and activate your licence key.</p>'+
-    '<p><a href="https://1quant.dev" style="color:#7dd3fc">1QUANT — Beyond The Next Dimension</a></p></main></body>';
-    throw new Error("1QTools licence required");
-  }
-  fetch("/health",{cache:"no-store"}).then(function(r){return r.json();})
-    .then(function(d){
-      if(d&&d.licence_valid===true){document.documentElement.style.visibility="visible";}
-      else crash();
-    }).catch(crash);
-})();
-/* 1QTools by 1QUANT — all tools run locally in the browser. */
+/* 1QTools by 1QUANT — most tools run locally in the browser; the few
+   exceptions (speech recognition, backlink fetch) say so on the tool. */
+/* Refresh/reload always opens at the top: manual scroll restoration,
+   no stale hash-anchor jump, no autofocus scroll. The head inline
+   script sets this before paint; this keeps SPA route changes instant
+   (scroll-behavior:smooth must not animate the jump to top). */
+try{if("scrollRestoration" in history)history.scrollRestoration="manual"}catch(e){}
+const scrollTopNow=()=>{try{window.scrollTo({top:0,left:0,behavior:"instant"})}catch(e){window.scrollTo(0,0)}};
 /* Error log: real visitor browser errors go to the Admin Bug Log
    (message + page path only, max 5 per session, third-party filtered). */
 (function(){let sent=0;const seen=new Set();
@@ -42,9 +23,9 @@ window.addEventListener("error",e=>report(e.message||"Unknown error"));
 window.addEventListener("unhandledrejection",e=>report((e.reason&&e.reason.message)||e.reason||"Unhandled rejection"));
 })();
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const CATS={image:"Image Tools",pdf:"PDF Tools",video:"Video Tools",audio:"Audio Tools",ai:"AI Tools",text:"Text Tools",business:"Business Tools",dev:"Developer Tools",calc:"Calculators"};
+const CATS={image:"Image Tools",pdf:"PDF Tools",video:"Video Tools",audio:"Audio Tools",ai:"AI & Smart Tools",text:"Text Tools",business:"Business Tools",dev:"Developer Tools",calc:"Calculators"};
 const TOOLS=[
- {id:"aichat",cat:"ai",icon:"🤖",name:"AI Chat",desc:"Chat with an on-device AI assistant — ask questions, write emails, calculate, summarize and get ideas. Private, no sign-up.",kw:"ai chat chatbot assistant ask question gpt write email ideas help"},
+ {id:"aichat",cat:"ai",icon:"🤖",name:"AI Chat",desc:"Instant on-device assistant, plus an optional real AI model (SmolLM2) that downloads once and chats on your device. Private, no sign-up.",kw:"ai chat chatbot assistant ask question gpt write email ideas help"},
  {id:"compress",cat:"image",icon:"🗜️",name:"Image Compressor",desc:"Reduce JPG, PNG and WebP file size with a quality slider.",kw:"compress shrink reduce size jpg png webp optimize"},
  {id:"resize",cat:"image",icon:"📐",name:"Image Resizer",desc:"Resize an image to exact width and height in pixels or percent.",kw:"resize dimensions width height scale"},
  {id:"convert",cat:"image",icon:"🔄",name:"Image Converter",desc:"Convert between JPG, PNG and WebP formats instantly.",kw:"convert jpg to png png to jpg webp format"},
@@ -75,42 +56,57 @@ const TOOLS=[
  {id:"emi",cat:"calc",icon:"🏦",name:"EMI Calculator",desc:"Monthly EMI, total interest and total payment for any loan.",kw:"emi loan interest monthly installment"},
  {id:"bmi",cat:"calc",icon:"⚖️",name:"BMI Calculator",desc:"Body Mass Index from height and weight with category.",kw:"bmi body mass index weight height health"},
  {id:"age",cat:"calc",icon:"🎂",name:"Age Calculator",desc:"Exact age in years, months and days from date of birth.",kw:"age date of birth years calculator"},
- {id:"bgremove",cat:"image",icon:"🪄",name:"Background Remover",desc:"Remove a photo background — AI person cutout or solid-color removal, transparent PNG.",kw:"background remove remover transparent cutout ai person chroma"},
+ {id:"bgremove",cat:"image",icon:"🪄",name:"Background Remover",desc:"Remove a photo background — AI person cutout (MediaPipe model) or solid-color removal, transparent PNG.",kw:"background remove remover transparent cutout ai person chroma"},
  {id:"pdfmerge",cat:"pdf",icon:"📚",name:"Merge PDF",desc:"Combine two or more PDF files into one PDF, in your chosen order.",kw:"merge pdf combine join pdf files"},
  {id:"pdfsplit",cat:"pdf",icon:"✂️",name:"Split PDF",desc:"Extract selected pages from a PDF into a new PDF file.",kw:"split pdf extract pages separate"},
  {id:"pdfrotate",cat:"pdf",icon:"🔄",name:"Rotate PDF",desc:"Rotate every page of a PDF by 90, 180 or 270 degrees.",kw:"rotate pdf pages turn orientation"},
  {id:"text2pdf",cat:"pdf",icon:"📝",name:"Text to PDF",desc:"Turn typed or pasted text into a clean multi-page A4 PDF.",kw:"text to pdf create pdf document notes"},
  {id:"pdfinfo",cat:"pdf",icon:"ℹ️",name:"PDF Info & Text Extractor",desc:"See PDF page count, size and metadata, and extract its text.",kw:"pdf info pages extract text metadata read"},
+ {id:"pdfeditor",cat:"pdf",icon:"✏️",name:"PDF Editor",desc:"Edit PDF text with OCR, add links, notes, stamps, shapes and form fields, then download. Files stay in your browser.",kw:"pdf editor edit pdf text find replace links forms fill sign annotate sticky note stamp crop extract compress ocr scanned pdf signature watermark"},
  {id:"videocompress",cat:"video",icon:"🎬",name:"Video Compressor",desc:"Shrink a video by lowering resolution and bitrate. Downloads as WebM.",kw:"video compress shrink reduce size mp4 webm"},
  {id:"videotrim",cat:"video",icon:"✂️",name:"Video Trimmer",desc:"Cut a start-to-end clip from any video and download it.",kw:"video trim cut clip shorten"},
  {id:"videothumb",cat:"video",icon:"🖼️",name:"Video Thumbnail Extractor",desc:"Grab any frame from a video as a JPG or PNG thumbnail.",kw:"video thumbnail frame extract image snapshot"},
- {id:"summarize",cat:"ai",icon:"🧠",name:"AI Text Summarizer",desc:"Smart extractive summary — picks the most important sentences from long text.",kw:"ai summarize summary tldr shorten article"},
- {id:"sentiment",cat:"ai",icon:"💬",name:"AI Sentiment Analyzer",desc:"Check if text sounds positive, negative or neutral, with a score.",kw:"ai sentiment positive negative mood review analyze"},
- {id:"keywords",cat:"ai",icon:"🏷️",name:"AI Keyword Extractor",desc:"Find the most important keywords and phrases in any text for SEO.",kw:"ai keywords extract seo tags phrases"},
- {id:"grammar",cat:"ai",icon:"✅",name:"Grammar & Writing Checker",desc:"Fix capitalization, spacing, repeated words and punctuation mistakes.",kw:"grammar check spelling writing fix english"},
- {id:"imganalyze",cat:"ai",icon:"👁️",name:"AI Image Analyzer",desc:"Analyze brightness, contrast, sharpness, colors and quality of an image.",kw:"ai image analyze quality brightness sharpness colors"},
+ {id:"summarize",cat:"ai",icon:"🧠",name:"Text Summarizer",desc:"Extractive summary — smart on-device analysis picks the most important sentences from long text. No AI model, nothing uploaded.",kw:"ai summarize summary tldr shorten article"},
+ {id:"sentiment",cat:"ai",icon:"💬",name:"Sentiment Analyzer",desc:"Check if text sounds positive, negative or neutral, with a score. Word-list analysis on your device — no AI model.",kw:"ai sentiment positive negative mood review analyze"},
+ {id:"keywords",cat:"ai",icon:"🏷️",name:"Keyword Extractor",desc:"Find the most important keywords and phrases in any text for SEO, by word-frequency analysis on your device.",kw:"ai keywords extract seo tags phrases"},
+ {id:"grammar",cat:"ai",icon:"✅",name:"Grammar & Writing Checker",desc:"Rule-based fixes for capitalization, spacing, repeated words and punctuation mistakes — instant, on your device.",kw:"grammar check spelling writing fix english"},
+ {id:"imganalyze",cat:"ai",icon:"👁️",name:"Image Analyzer",desc:"Measure brightness, contrast, sharpness, colors and quality of an image, pixel by pixel on your device.",kw:"ai image analyze quality brightness sharpness colors"},
  {id:"audiotrim",cat:"audio",icon:"🎵",name:"Audio Trimmer",desc:"Cut a start-to-end clip from MP3, WAV, M4A or OGG audio and download it as WAV.",kw:"audio trim cut clip mp3 wav ringtone shorten"},
  {id:"audioconvert",cat:"audio",icon:"🔊",name:"Audio Converter & Compressor",desc:"Convert audio to WAV and shrink it with mono, sample-rate and bit-depth options.",kw:"audio convert compressor mp3 to wav m4a ogg shrink"},
  {id:"voicerecorder",cat:"audio",icon:"🎙️",name:"Voice Recorder",desc:"Record your voice with the microphone and download the recording.",kw:"voice recorder record audio microphone mic sound"},
  {id:"meme",cat:"image",icon:"😂",name:"Meme Maker",desc:"Add bold top and bottom text to any image and download your meme.",kw:"meme maker generator funny image text caption"},
  {id:"gifmaker",cat:"image",icon:"🎞️",name:"GIF Maker",desc:"Turn multiple images into an animated GIF with frame speed control.",kw:"gif maker animated images to gif animation frames"},
  {id:"invoice",cat:"business",icon:"🧾",name:"Invoice Generator",desc:"Create a professional invoice with items, GST, totals and PDF download.",kw:"invoice generator bill gst pdf business receipt"},
- {id:"resume",cat:"business",icon:"💼",name:"AI Resume Builder",desc:"AI writes your summary, suggests skills, improves bullets and matches job keywords — with professional templates and designed PDF.",kw:"ai resume builder cv maker job pdf biodata professional template ats"},
+ {id:"resume",cat:"business",icon:"💼",name:"Resume Builder",desc:"Smart resume builder — summary writer, skill suggestions, bullet improver and job-keyword match, with professional templates and designed PDF.",kw:"ai resume builder cv maker job pdf biodata professional template ats"},
  {id:"signature",cat:"business",icon:"✍️",name:"Signature Maker",desc:"Draw or type your signature and download it as a transparent PNG.",kw:"signature maker sign draw transparent png digital"},
  {id:"barcode",cat:"dev",icon:"▦",name:"Barcode Generator",desc:"Generate Code 128, EAN-13, Code 39 and UPC barcodes as PNG or SVG.",kw:"barcode generator code128 ean13 code39 upc label"},
- {id:"ocr",cat:"ai",icon:"🔎",name:"OCR — Image to Text",desc:"Extract English or Hindi text from a photo, screenshot or scanned page.",kw:"ocr image to text extract scan photo hindi english tesseract"},
- {id:"speech2text",cat:"ai",icon:"🗣️",name:"Speech to Text",desc:"Speak into your microphone and turn your voice into typed text.",kw:"speech to text voice typing dictation microphone hindi english"},
- {id:"backlink",cat:"business",icon:"🔗",name:"Backlink Generator",desc:"Enter your website and tap AI Auto Fill, then get direct free submit links, ready-to-paste listings, backlink snippets and outreach emails.",kw:"backlink generator ai auto fill seo link building anchor text outreach guest post directory submission website promotion"},
+ {id:"ocr",cat:"ai",icon:"🔎",name:"OCR — Image to Text",desc:"Extract English or Hindi text from a photo, screenshot or scanned page with the Tesseract OCR engine, in your browser.",kw:"ocr image to text extract scan photo hindi english tesseract"},
+ {id:"speech2text",cat:"ai",icon:"🗣️",name:"Speech to Text",desc:"Speak into your microphone and turn your voice into typed text. Your browser may use its online speech service.",kw:"speech to text voice typing dictation microphone hindi english"},
+ {id:"backlink",cat:"business",icon:"🔗",name:"Backlink Generator",desc:"Enter your website and tap Auto Fill, then get quality directory submit links, ready-to-paste listings, backlink snippets and outreach emails. Manual submission only — no spam, no auto-submit.",kw:"backlink generator auto fill seo link building anchor text outreach guest post directory submission website promotion"},
+ {id:"pdf2word",cat:"pdf",icon:"📘",name:"PDF to Word",desc:"Convert a PDF into an editable Word (.docx) document with headings and paragraphs.",kw:"pdf to word docx convert editable document"},
+ {id:"word2pdf",cat:"pdf",icon:"📕",name:"Word to PDF",desc:"Convert a Word (.docx) or text file into a clean PDF document.",kw:"word to pdf docx to pdf convert document"},
+ {id:"pdfcompress",cat:"pdf",icon:"🗜️",name:"PDF Compressor",desc:"Reduce PDF file size with Light, Balanced or Strong compression for easy sharing.",kw:"pdf compressor compress reduce size shrink pdf smaller"},
+ {id:"jpg2png",cat:"image",icon:"🖼️",name:"JPG to PNG",desc:"Convert JPG/JPEG images to PNG format instantly, full quality.",kw:"jpg to png jpeg to png convert image"},
+ {id:"png2jpg",cat:"image",icon:"🌄",name:"PNG to JPG",desc:"Convert PNG images to JPG with quality control and white background.",kw:"png to jpg png to jpeg convert image"},
+ {id:"enhance",cat:"ai",icon:"✨",name:"Photo Enhancer",desc:"Auto-enhance photos — brightness, contrast, color, sharpness and 2x upscale with one-tap presets, processed on your device.",kw:"ai photo enhancer enhance quality sharpen upscale hd improve picture"},
+ {id:"whatsappdp",cat:"image",icon:"💬",name:"WhatsApp DP & Status Maker",desc:"Make a perfect square WhatsApp DP (1080x1080) or full-screen Status (1080x1920) with caption.",kw:"whatsapp dp status maker profile picture square full screen"},
+ {id:"videotogif",cat:"video",icon:"🎞️",name:"Video to GIF",desc:"Convert any video clip to an animated GIF with start time, length, width and fps control.",kw:"video to gif mp4 to gif convert animated gif maker"},
+ {id:"mp4tomp3",cat:"audio",icon:"🎧",name:"MP4 to MP3",desc:"Extract audio from MP4 or any video and download it as MP3, up to 320 kbps.",kw:"mp4 to mp3 video to mp3 extract audio convert song"},
 ];
 const byId=id=>TOOLS.find(t=>t.id===id);
 const slugify=s=>s.toLowerCase().replace(/&/g," and ").replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
-const slugOf=t=>slugify(t.name);
+/* Renamed tools keep their original URL slug (SEO + shared links). */
+const SLUG_OVERRIDES={summarize:"ai-text-summarizer",sentiment:"ai-sentiment-analyzer",
+keywords:"ai-keyword-extractor",imganalyze:"ai-image-analyzer",resume:"ai-resume-builder",
+enhance:"ai-photo-enhancer"};
+const slugOf=t=>SLUG_OVERRIDES[t.id]||slugify(t.name);
 const bySlug=s=>TOOLS.find(t=>slugOf(t)===s);
 const toolURL=t=>"/tools/"+slugOf(t)+"/";
 function navTo(url){history.pushState(null,"",url);route()}
 /* Visitor analytics (real-time in Admin): anonymous counting only —
-   page/tool, device type and referrer host. No file/text data is sent,
-   no IP is stored server-side, bots are filtered, Do Not Track respected. */
+   page/tool, device type and referrer host. No file/text data is sent;
+   the IP is used only for an in-memory rate limit and is never written
+   to disk. Bots are filtered, Do Not Track respected. */
 const trackVisit=(()=>{let lastPath="",lastAt=0;
 function storedId(store,key){try{if(!store)throw 0;let v=store.getItem(key);
 if(!v){v=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("id-"+Date.now()+"-"+Math.random().toString(36).slice(2,14));store.setItem(key,v)}
@@ -213,14 +209,14 @@ function showHome(cat){
   else renderShareRows("1QTools — "+TOOLS.length+" Free Online Tools","https://1qtools.com/");
   if(cat&&CATS[cat]){activeCat=cat;renderChips();renderGrid()}
   $$(".topnav a,.drawer-nav a").forEach(a=>a.classList.toggle("active",a.dataset.nav===(cat||"home")));
-  window.scrollTo(0,0);trackVisit();
+  scrollTopNow();trackVisit();
 }
 function showTool(id){
   const t=byId(id);if(!t){navTo("/tools/");return}
   $("#home-view").hidden=true;$("#tool-view").hidden=false;
   $("#tool-icon").textContent=t.icon;$("#tool-title").textContent=t.name;$("#tool-desc").textContent=t.desc;
   document.title=t.name+" Online Free — 1QTools by 1QUANT";
-  const md=document.querySelector('meta[name="description"]');if(md)md.content=t.desc+" Free online, no sign-up, runs in your browser — files are never uploaded.";
+  const md=document.querySelector('meta[name="description"]');if(md)md.content=t.desc+" Free online, no sign-up. Most tools run fully in your browser.";
   const cl=document.querySelector('link[rel="canonical"]');if(cl)cl.href="https://1qtools.com"+toolURL(t);
   renderShareRows(t.name,"https://1qtools.com"+toolURL(t));
   $$(".topnav a,.drawer-nav a").forEach(a=>a.classList.toggle("active",a.dataset.nav===t.cat));
@@ -228,7 +224,7 @@ function showTool(id){
   (RENDER[t.id]||(()=>{body.innerHTML="<p>Coming soon.</p>"}))(body);
   const rel=TOOLS.filter(x=>x.cat===t.cat&&x.id!==t.id).slice(0,4);
   $("#related").innerHTML=rel.map(cardHTML).join("");bindCards($("#related"));
-  window.scrollTo(0,0);trackVisit();
+  scrollTopNow();trackVisit();
 }
 const initialPath=location.pathname.replace(/\/+$/,"")||"/";
 function route(){
@@ -250,7 +246,7 @@ function route(){
   if(m&&byId(m[1])){history.replaceState(null,"",toolURL(byId(m[1])));showTool(m[1]);return}
   if(c&&CATS[c[1]]){history.replaceState(null,"","/tools/category/"+c[1]+"/");showHome(c[1]);return}
   document.title="1QTools — "+TOOLS.length+" Free Online Tools by 1QUANT";
-  const md=document.querySelector('meta[name="description"]');if(md)md.content=TOOLS.length+" free online tools: AI chat, image compressor, background remover, PDF tools, video and audio tools, invoice and AI resume builder, OCR and more. No sign-up, files never uploaded.";
+  const md=document.querySelector('meta[name="description"]');if(md)md.content=TOOLS.length+" free online tools: AI chat, image compressor, background remover, PDF tools, video and audio tools, invoice and resume builder, OCR and more. No sign-up; most tools run fully in your browser.";
   const cl=document.querySelector('link[rel="canonical"]');if(cl)cl.href="https://1qtools.com/";
   const q=new URLSearchParams(location.search).get("q");
   if(q){$("#search").value=q;showHome(null);renderGrid();return}
@@ -285,7 +281,14 @@ window.addEventListener("scroll",()=>{
 updateHeader();
 document.querySelectorAll(".topnav a,.drawer-nav a,.brand,.footer-col a,.footer-bottom a").forEach(a=>a.addEventListener("click",e=>{
   const href=a.getAttribute("href");
-  if(href==="/"||href==="/tools/"||/^\/tools\/category\/[a-z]+\/$/.test(href||"")){
+  if(a.classList.contains("brand")&&href==="/"){
+    /* Logo = homepage on the FIRST click from every page. Hard navigation
+       (not SPA navTo) so a stale SPA view/animation state can never eat
+       the first click; on the homepage itself it reloads to the top. */
+    e.preventDefault();setDrawer(false);
+    if(location.pathname==="/"&&!location.search&&!location.hash){scrollTopNow();location.reload()}
+    else location.assign("/");
+  }else if(href==="/"||href==="/tools/"||/^\/tools\/category\/[a-z]+\/$/.test(href||"")){
     e.preventDefault();setDrawer(false);navTo(href);
   }else if(href&&href.startsWith("/tools/")){
     setDrawer(false);
@@ -676,8 +679,12 @@ RENDER.password=body=>{
     if(body.querySelector("#digits").checked)pool+="0123456789";
     if(body.querySelector("#symbols").checked)pool+="!@#$%^&*()-_=+[]{}<>?";
     if(!pool){out.value="";body.querySelector("#strength").textContent="Select at least one character type.";return}
-    const buf=new Uint32Array(+len.value);crypto.getRandomValues(buf);
-    out.value=[...buf].map(n=>pool[n%pool.length]).join("");
+    /* Rejection sampling: values in the biased tail are redrawn, so
+       every character is exactly equally likely (no modulo bias). */
+    const limit=Math.floor(4294967296/pool.length)*pool.length;let pw="";
+    while(pw.length<+len.value){const buf=new Uint32Array(64);crypto.getRandomValues(buf);
+      for(const n of buf){if(n<limit&&pw.length<+len.value)pw+=pool[n%pool.length]}}
+    out.value=pw;
     const bits=Math.round(len.value*Math.log2(pool.length));
     body.querySelector("#strength").innerHTML=`Strength: <b>${bits<50?"Weak":bits<80?"Good":bits<110?"Strong":"Very strong"}</b> (${bits} bits of entropy) · generated on your device, never sent anywhere.`}
   len.oninput=gen;body.querySelectorAll("input[type=checkbox]").forEach(c=>c.onchange=gen);
@@ -741,13 +748,17 @@ function codecTool(body,encode,decode,label){
     <button class="btn ghost" id="dec">Decode</button><button class="btn ghost" id="copy">Copy Result</button></div>
     <label class="f">Result</label><textarea id="out" readonly style="font-family:monospace;word-break:break-all"></textarea>`,
   (w,inp)=>{const out=w.querySelector("#out");
-    w.querySelector("#enc").onclick=()=>{try{out.value=encode(inp.value);toast("Encoded ✓")}catch(e){toast("Could not encode this text")}};
-    w.querySelector("#dec").onclick=()=>{try{out.value=decode(inp.value.trim());toast("Decoded ✓")}catch(e){toast("Invalid "+label+" input")}};
+    w.querySelector("#enc").onclick=()=>{try{out.value=encode(inp.value);toast("Encoded ✓")}catch(e){toast(e.message||"Could not encode this text")}};
+    w.querySelector("#dec").onclick=()=>{try{out.value=decode(inp.value.trim());toast("Decoded ✓")}catch(e){toast(e.message||("Invalid "+label+" input"))}};
     w.querySelector("#copy").onclick=()=>copyText(out.value);});
 }
 RENDER.base64=body=>codecTool(body,
-  t=>btoa(String.fromCharCode(...new TextEncoder().encode(t))),
-  t=>new TextDecoder().decode(Uint8Array.from(atob(t),c=>c.charCodeAt(0))),"Base64");
+  t=>{if(t.length>2000000)throw new Error("Text is too large — Base64 here supports up to 2,000,000 characters. Split it into smaller parts.");
+    const bytes=new TextEncoder().encode(t);let bin="";
+    for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,i+32768));
+    return btoa(bin)},
+  t=>{if(t.length>2800000)throw new Error("Base64 text is too large — up to 2,800,000 characters supported. Split it into smaller parts.");
+    return new TextDecoder().decode(Uint8Array.from(atob(t),c=>c.charCodeAt(0)))},"Base64");
 RENDER.urlcodec=body=>codecTool(body,t=>encodeURIComponent(t),t=>decodeURIComponent(t),"URL");
 RENDER.hash=body=>textTool(body,`
   <div class="btnrow"><button class="btn" id="go">Generate Hashes</button></div>
@@ -918,14 +929,32 @@ const SCRIPT_MIRRORS=[
    "/tools/vendor/JsBarcode.all.min.js",
    "https://unpkg.com/jsbarcode@3.12.1/dist/JsBarcode.all.min.js",
    "https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.12.1/JsBarcode.all.min.js"],
+  ["https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
+   "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+   "https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js"],
   ["https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js",
    "https://unpkg.com/tesseract.js@5.1.1/dist/tesseract.min.js",
    "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"],
+  ["https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js",
+   "https://unpkg.com/lamejs@1.2.1/lame.min.js"],
   ["https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation@0.1/selfie_segmentation.js",
    "https://unpkg.com/@mediapipe/selfie_segmentation@0.1/selfie_segmentation.js"],
 ];
+/* Subresource Integrity for every CDN library: if a CDN is ever
+   compromised, the browser refuses to run the altered script.
+   (Transformers.js loads as an ES module and the pdf.js worker as a
+   Worker — SRI does not apply to those; both are exact-version pinned.) */
+const SCRIPT_SRI={
+ "pdf-lib.min.js":"sha384-weMABwrltA6jWR8DDe9Jp5blk+tZQh7ugpCsF3JwSA53WZM9/14PjS5LAJNHNjAI",
+ "JsBarcode.all.min.js":"sha384-GOJorjMf7THaQGDBFbJts7rGe9W614DJjXutlminElhJN5jEGek16fjuWiDdlFnI",
+ "pdf.min.js":"sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e",
+ "tesseract.min.js":"sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F",
+ "lame.min.js":"sha384-xuasJXVcyv3hZq0eYpelEkBC8l4yufatZXDsKuyCU2rqfhDCb+ftuE/mSfZAteiK",
+ "selfie_segmentation.js":"sha384-J/3LshwuX+2viPOY3En4QiZvdvlffDhZYH5MsMuLGdwcoGcYSA7EV1jXFsys0gIb"};
 function loadOneScript(src){return new Promise((res,rej)=>{
   const s=document.createElement("script");s.src=src;s.async=true;
+  const sri=SCRIPT_SRI[src.split("/").pop()];
+  if(sri&&src.startsWith("https://")){s.integrity=sri;s.crossOrigin="anonymous"}
   const timer=setTimeout(()=>{s.remove();rej(new Error("timeout"))},25000);
   s.onload=()=>{clearTimeout(timer);res()};
   s.onerror=()=>{clearTimeout(timer);s.remove();rej(new Error("load failed"))};
@@ -941,6 +970,20 @@ function loadScript(src){if(scriptCache[src])return scriptCache[src];
     throw new Error("Could not load the processing library. Check your internet and try again.");
   })();
   return scriptCache[src]}
+/* File-size guard for every tool: a huge file can crash a phone
+   browser tab, so reject it up front with a clear message. */
+const MAX_FILE_BYTES=200*1024*1024; /* 200 MB per file */
+function fileTooBig(files){
+  const big=[...files].find(f=>f.size>MAX_FILE_BYTES);
+  if(big)toast(`"${big.name}" is ${fmtBytes(big.size)} — too large for in-browser processing (limit 200 MB per file). Please use a smaller file.`);
+  return !!big}
+document.addEventListener("change",e=>{
+  const i=e.target;
+  if(i&&i.type==="file"&&i.files&&i.files.length&&fileTooBig(i.files)){
+    e.stopPropagation();i.value=""}},true);
+document.addEventListener("drop",e=>{
+  if(e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files.length&&fileTooBig(e.dataTransfer.files)){
+    e.preventDefault();e.stopPropagation()}},true);
 function genericDrop(icon,label,hint,accept,multiple){
   return `<div class="drop" tabindex="0"><div class="big">${icon}</div>
   <p><strong>${label}</strong><br>or tap to choose from your device<br><small>${hint}</small></p>
@@ -1109,6 +1152,1138 @@ RENDER.pdfinfo=body=>pdfTool(body,"Drop a PDF to inspect",false,(ctl,files)=>{
   ctl.querySelector("#copy").onclick=()=>copyText(txt.value,"Text copied");
   ctl.querySelector("#dl").onclick=()=>{download(new Blob([txt.value],{type:"text/plain"}),baseName(files[0].name)+".txt");toast("Downloaded ✓")};
 });
+
+/* ----- PDF Editor with OCR (browser-only) ----- */
+RENDER.pdfeditor=body=>{
+  body.innerHTML=genericDrop("✏️","Drop a PDF to edit","Professional PDF editor with OCR — processed in your browser, never uploaded","application/pdf,.pdf",false)
+    +`<div class="work" hidden></div>`;
+  const work=body.querySelector(".work");
+  let file=null,bytes=null,pdfjsDoc=null,pages=[],sel=0,selObj=null,tool="select",zoom=1,fitMode=true;
+  let watermark=null,uid=1;const imgStore={};
+  let history=[],hIndex=-1;
+  const hexRgb=h=>{const n=parseInt(String(h||"#111827").slice(1),16);return[((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255]};
+  const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+  const $w=s=>work.querySelector(s);
+  const cur=()=>pages[sel];
+  const objById=id=>cur()?cur().objects.find(o=>o.id===id):null;
+  const selO=()=>selObj?objById(selObj):null;
+  const FONTS={Helvetica:"Helvetica, Arial, sans-serif",Times:"'Times New Roman', Times, serif",Courier:"'Courier New', Courier, monospace"};
+  function snapshot(){return JSON.stringify({pages:pages.map(p=>({src:p.src,rot:p.rot,objects:p.objects,ocrText:p.ocrText,ocrWords:p.ocrWords,crop:p.crop||null,editable:!!p.editable,pageW:p.pageW||0,pageH:p.pageH||0})),sel,watermark})}
+  function pushHistory(){history=history.slice(0,hIndex+1);history.push(snapshot());if(history.length>60)history.shift();hIndex=history.length-1;syncUndo()}
+  function restore(s){const d=JSON.parse(s);pages=d.pages;sel=clamp(d.sel,0,pages.length-1);watermark=d.watermark;selObj=null;drawThumbs();drawPreview();syncUndo()}
+  function syncUndo(){const u=$w("#pdx-undo"),r=$w("#pdx-redo");if(u)u.disabled=hIndex<=0;if(r)r.disabled=hIndex>=history.length-1}
+  async function renderPageCanvas(srcIndex,rotation,scale){
+    if(srcIndex<0){const c=document.createElement("canvas");c.width=Math.ceil(612*scale);c.height=Math.ceil(792*scale);
+      const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);return c}
+    const page=await pdfjsDoc.getPage(srcIndex+1);
+    const vp=page.getViewport({scale,rotation:((page.rotate||0)+rotation)%360});
+    const c=document.createElement("canvas");c.width=Math.ceil(vp.width);c.height=Math.ceil(vp.height);
+    await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
+    return c;
+  }
+  function objInner(o,stageW){
+    if(o.type==="text"){
+      const fs=Math.max(7,(o.size||18)*stageW/612);
+      return `<div class="pdx-obj-text" style="${o.cover?`background:${o.coverColor||"#fff"};`:""}font-family:${FONTS[o.font]||FONTS.Helvetica};font-size:${fs}px;color:${o.color};font-weight:${o.bold?800:500};font-style:${o.italic?"italic":"normal"};text-align:${o.align||"left"}">${esc(o.text).replace(/\n/g,"<br>")}</div>`;
+    }
+    if(o.type==="image"){const im=imgStore[o.imgId];return im?`<img src="${im.url}" alt="" draggable="false">`:""}
+    if(o.type==="link")return `<div class="pdx-linkbox">🔗 ${esc((o.url||"").replace(/^https?:\/\//,"").slice(0,28))}</div>`;
+    if(o.type==="note")return `<div class="pdx-notebox" title="${esc(o.text||"")}">📌</div>`;
+    if(o.type==="stamp")return `<div class="pdx-stampbox" style="color:${o.color};border-color:${o.color};font-size:${Math.max(10,stageW*.028)}px">${esc(o.text||"APPROVED")}</div>`;
+    if(o.type==="formfield")return o.fieldType==="checkbox"
+      ?`<div class="pdx-formbox pdx-check">${o.checked?"☑":"☐"}</div>`
+      :`<div class="pdx-formbox">${esc(o.value||o.name||"Text field")}</div>`;
+    if(o.type==="markup")return `<div class="pdx-markup ${o.kind}"></div>`;
+    if(o.type==="whiteout")return `<div class="pdx-fill" style="background:#fff"></div>`;
+    if(o.type==="highlight")return `<div class="pdx-fill" style="background:${o.color};opacity:.45;border-radius:3px"></div>`;
+    if(o.type==="shape"){
+      const sw=Math.max(1,(o.strokeW||2)*stageW/612);
+      if(o.shape==="circle")return `<div class="pdx-fill" style="border:${sw}px solid ${o.stroke};background:${o.fillOn?o.fill:"transparent"};border-radius:50%"></div>`;
+      if(o.shape==="rect")return `<div class="pdx-fill" style="border:${sw}px solid ${o.stroke};background:${o.fillOn?o.fill:"transparent"};border-radius:2px"></div>`;
+      const arrow=o.shape==="arrow";
+      return `<svg class="pdx-svg" viewBox="0 0 100 100" preserveAspectRatio="none" style="${o.flip?"transform:scaleX(-1)":""}"><line x1="2" y1="98" x2="98" y2="2" stroke="${o.stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke"/>${arrow?`<polyline points="78,4 98,2 96,22" fill="none" stroke="${o.stroke}" stroke-width="${sw}" vector-effect="non-scaling-stroke"/>`:""}</svg>`;
+    }
+    if(o.type==="path"){
+      const sw=Math.max(1,(o.strokeW||1.5)*stageW/612);
+      const polys=(o.segs||[]).map(seg=>seg.length>1
+        ?`<${o.closed&&o.fillOn?"polygon":"polyline"} points="${seg.map(pt=>pt[0]+","+pt[1]).join(" ")}" fill="${o.fillOn?o.fill:"none"}" stroke="${o.strokeOn===false?"none":o.stroke}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`:"").join("");
+      return `<svg class="pdx-svg" viewBox="0 0 100 100" preserveAspectRatio="none">${polys}</svg>`;
+    }
+    if(o.type==="draw"){
+      const pts=(o.points||[]).map(p=>`${p[0]},${p[1]}`).join(" ");
+      const sw=Math.max(1,(o.strokeW||3)*stageW/612);
+      return `<svg class="pdx-svg" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${o.stroke}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>`;
+    }
+    return "";
+  }
+  const visibleObjects=p=>p.editable?p.objects:p.objects.filter(o=>!o.converted);
+  function drawObjects(){
+    const layer=$w("#pdx-objs");if(!layer||!cur())return;
+    const stage=$w("#pdx-stage");const stageW=stage?stage.clientWidth:600;
+    layer.innerHTML=visibleObjects(cur()).filter(o=>!o.hidden).map(o=>
+      `<div class="pdx-obj${o.id===selObj?" sel":""}" data-id="${o.id}" style="left:${o.x}%;top:${o.y}%;width:${o.w}%;height:${o.h}%;opacity:${o.opacity==null?1:o.opacity};transform:rotate(${o.rot||0}deg)">${objInner(o,stageW)}${o.id===selObj?`<span class="pdx-h tl" data-h="tl"></span><span class="pdx-h tr" data-h="tr"></span><span class="pdx-h bl" data-h="bl"></span><span class="pdx-h br" data-h="br"></span><span class="pdx-h rot" data-h="rot" title="Rotate"></span>`:""}</div>`).join("");
+    drawLayers();drawProps();
+  }
+
+  async function getTextItems(p){
+    if(p.src<0)return{items:[],dispW:612,dispH:792};
+    const key=p.src+"_"+p.rot;
+    if(p._ti&&p._ti.key===key)return p._ti;
+    const page=await pdfjsDoc.getPage(p.src+1);
+    const vp=page.getViewport({scale:1,rotation:((page.rotate||0)+p.rot)%360});
+    const tc=await page.getTextContent();
+    const items=[];
+    for(const it of tc.items){
+      if(!it.str||!it.str.trim())continue;
+      const tx=pdfjsLib.Util.transform(vp.transform,it.transform);
+      const fh=Math.hypot(tx[2],tx[3])||it.height||10;
+      const w=Math.max(it.width||0,fh*it.str.length*.5);
+      items.push({str:it.str,x:tx[4]/vp.width*100,y:(tx[5]-fh)/vp.height*100,
+        w:w/vp.width*100,h:fh*1.25/vp.height*100,fs:fh,fontName:it.fontName||""});
+    }
+    p._ti={key,items,dispW:vp.width,dispH:vp.height};
+    return p._ti;
+  }
+  function makeEditObj(p,item,newText,bg,dispW){
+    const fn=(item.fontName||"").toLowerCase();
+    return{type:"text",text:newText,x:item.x,y:item.y,w:Math.max(item.w,6),h:Math.max(item.h,2),
+      rot:0,opacity:1,size:clamp(item.fs*612/(dispW||612),6,120),color:"#111827",
+      font:fn.includes("times")||fn.includes("serif")?"Times":fn.includes("courier")||fn.includes("mono")?"Courier":"Helvetica",
+      bold:fn.includes("bold"),italic:fn.includes("italic")||fn.includes("oblique"),align:"left",
+      cover:true,coverColor:bg||"#ffffff"};
+  }
+  async function showTextLayer(stage){
+    const old=stage.querySelector("#pdx-textlayer");if(old)old.remove();
+    if(tool!=="edittext"||!cur())return;
+    const layer=document.createElement("div");layer.id="pdx-textlayer";layer.className="pdx-textlayer";
+    layer.innerHTML=`<div class="pdx-textlayer-note">Loading text…</div>`;stage.appendChild(layer);
+    try{
+      const{items,dispW}=await getTextItems(cur());
+      if(tool!=="edittext")return;
+      layer.innerHTML=items.length?"":
+        `<div class="pdx-textlayer-note">No editable text on this page (scanned PDF?) — use OCR, then add text.</div>`;
+      items.forEach(it=>{
+        const sp=document.createElement("span");sp.className="pdx-textitem";sp.title="Click to edit: "+it.str;
+        sp.style.left=it.x+"%";sp.style.top=it.y+"%";sp.style.width=it.w+"%";sp.style.height=it.h+"%";
+        sp.onpointerdown=e=>{
+          e.stopPropagation();e.preventDefault();
+          let bg="#ffffff";
+          try{const c=stage.querySelector(".pdx-page-canvas"),g=c.getContext("2d");
+            const px=clamp(Math.round((it.x/100)*c.width)-3,0,c.width-1),
+                  py=clamp(Math.round((it.y/100)*c.height)-3,0,c.height-1);
+            const d=g.getImageData(px,py,1,1).data;
+            bg="#"+[d[0],d[1],d[2]].map(v=>v.toString(16).padStart(2,"0")).join("");
+          }catch(err){}
+          const o=addObject(makeEditObj(cur(),it,it.str,bg,dispW));
+          setTool("select");focusTextProp(true);
+          toast("Editing existing text — change it in Properties");
+        };
+        layer.appendChild(sp);
+      });
+    }catch(e){layer.innerHTML=`<div class="pdx-textlayer-note">Could not read text on this page.</div>`}
+  }
+
+  /* ----- Convert to Editable (CorelDRAW-style object import) ----- */
+  function syncModeButtons(){
+    const ov=$w("#mode-overlay"),ed=$w("#mode-editable");if(!ov||!ed||!cur())return;
+    ov.classList.toggle("active",!cur().editable);
+    ed.classList.toggle("active",!!cur().editable);
+    const note=$w("#pdx-mode-note");
+    if(note)note.textContent=cur().editable
+      ?"Editable Objects mode — every text, image and shape is a movable object. Original page background is hidden; download rebuilds the page from objects."
+      :"Overlay mode — original page stays, your objects sit on top. Switch to Editable Objects to convert the whole page.";
+  }
+  const matMul=(m,n)=>[m[0]*n[0]+m[2]*n[1],m[1]*n[0]+m[3]*n[1],m[0]*n[2]+m[2]*n[3],m[1]*n[2]+m[3]*n[3],m[0]*n[4]+m[2]*n[5]+m[4],m[1]*n[4]+m[3]*n[5]+m[5]];
+  const matPt=(m,x,y)=>[m[0]*x+m[2]*y+m[4],m[1]*x+m[3]*y+m[5]];
+  const rgbHex=(r,g,b)=>"#"+[r,g,b].map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,"0")).join("");
+  function sampleTextColor(canvas,item){
+    try{
+      const g=canvas.getContext("2d");
+      const x0=clamp(Math.floor(item.x/100*canvas.width),0,canvas.width-1),
+            y0=clamp(Math.floor(item.y/100*canvas.height),0,canvas.height-1),
+            w=Math.max(2,Math.min(canvas.width-x0,Math.ceil(item.w/100*canvas.width))),
+            h=Math.max(2,Math.min(canvas.height-y0,Math.ceil(item.h/100*canvas.height)));
+      const d=g.getImageData(x0,y0,w,h).data;
+      const bg=[d[0],d[1],d[2]];let best=null,bestScore=0;
+      for(let i=0;i<d.length;i+=16){
+        const dist=Math.hypot(d[i]-bg[0],d[i+1]-bg[1],d[i+2]-bg[2]);
+        if(dist>bestScore){bestScore=dist;best=[d[i],d[i+1],d[i+2]]}
+      }
+      if(best&&bestScore>60)return rgbHex(best[0],best[1],best[2]);
+    }catch(e){}
+    return "#111827";
+  }
+  function groupTextLines(items){
+    const sorted=[...items].sort((a,b)=>(a.y-b.y)||(a.x-b.x));
+    const lines=[];
+    for(const it of sorted){
+      let line=lines.find(L=>Math.abs(L.y-it.y)<Math.max(L.h,it.h)*.55&&Math.abs(L.fs-it.fs)<Math.max(2,it.fs*.35));
+      if(!line){line={items:[],x:it.x,y:it.y,w:0,h:it.h,fs:it.fs,fontName:it.fontName};lines.push(line)}
+      line.items.push(it);
+    }
+    return lines.map(L=>{
+      L.items.sort((a,b)=>a.x-b.x);
+      let text="",endX=null;
+      for(const it of L.items){
+        if(endX!==null&&it.x-endX>L.fs*.18&&!text.endsWith(" ")&&!it.str.startsWith(" "))text+=" ";
+        text+=it.str;endX=it.x+it.w;
+      }
+      const x=Math.min(...L.items.map(i=>i.x)),y=Math.min(...L.items.map(i=>i.y));
+      const x2=Math.max(...L.items.map(i=>i.x+i.w)),y2=Math.max(...L.items.map(i=>i.y+i.h));
+      return{str:text.trim(),x,y,w:x2-x,h:y2-y,fs:L.fs,fontName:L.fontName};
+    }).filter(L=>L.str);
+  }
+  function pdfImageToPng(img){
+    return new Promise(resolve=>{
+      try{
+        if(!img||!img.width||!img.height||!img.data)return resolve(null);
+        const c=document.createElement("canvas");c.width=img.width;c.height=img.height;
+        const g=c.getContext("2d"),out=g.createImageData(img.width,img.height),d=img.data,o=out.data;
+        if(img.kind===3){o.set(d.subarray(0,o.length))}
+        else if(img.kind===2){for(let i=0,j=0;i<d.length&&j<o.length;i+=3,j+=4){o[j]=d[i];o[j+1]=d[i+1];o[j+2]=d[i+2];o[j+3]=255}}
+        else if(img.kind===1){
+          const rowBytes=Math.ceil(img.width/8);
+          for(let y=0;y<img.height;y++)for(let x=0;x<img.width;x++){
+            const bit=(d[y*rowBytes+(x>>3)]>>(7-(x&7)))&1,v=bit?255:0,j=(y*img.width+x)*4;
+            o[j]=o[j+1]=o[j+2]=v;o[j+3]=255;
+          }
+        }else if(d.length>=img.width*img.height){
+          for(let i=0,j=0;j<o.length;i++,j+=4){o[j]=o[j+1]=o[j+2]=d[i];o[j+3]=255}
+        }else return resolve(null);
+        g.putImageData(out,0,0);
+        c.toBlob(async b=>{if(!b)return resolve(null);
+          resolve({bytes:new Uint8Array(await b.arrayBuffer()),url:URL.createObjectURL(b)})},"image/png");
+      }catch(e){resolve(null)}
+    });
+  }
+  async function extractGraphics(p,vp){
+    const page=await pdfjsDoc.getPage(p.src+1);
+    const OPS=pdfjsLib.OPS;
+    const opList=await page.getOperatorList();
+    let ctm=[1,0,0,1,0,0];const stack=[];
+    let fill="#000000",stroke="#000000",lineW=1,alpha=1;
+    let pending=null;const paths=[],images=[];
+    const toPct=(x,y)=>{const[a,b]=matPt(ctm,x,y);const[c,d]=matPt(vp.transform,a,b);
+      return[c/vp.width*100,d/vp.height*100]};
+    const finishPath=(paint)=>{
+      if(!pending||!pending.segs.length){pending=null;return}
+      const segs=pending.segs.filter(sg=>sg.length>1);
+      pending=null;
+      if(!segs.length||paths.length>=300)return;
+      const pts=segs.flat();
+      const xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
+      const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+      if(w<.15&&h<.15)return;
+      if(w>99.5&&h>99.5&&paint.fill&&!paint.stroke&&fill==="#ffffff")return; /* plain white page bg */
+      paths.push({type:"path",converted:true,x,y,w:Math.max(w,.4),h:Math.max(h,.4),rot:0,opacity:alpha,
+        segs:segs.map(sg=>sg.map(q=>[clamp((q[0]-x)/Math.max(w,.01)*100,0,100),clamp((q[1]-y)/Math.max(h,.01)*100,0,100)])),
+        closed:segs.some(sg=>sg.length>2&&Math.hypot(sg[0][0]-sg[sg.length-1][0],sg[0][1]-sg[sg.length-1][1])<.6),
+        fill,fillOn:!!paint.fill,stroke,strokeOn:!!paint.stroke,
+        strokeW:clamp(lineW*612/vp.width,.5,20)});
+    };
+    const resolveImg=name=>new Promise(res=>{
+      let done=false;const fin=v=>{if(!done){done=true;res(v)}};
+      setTimeout(()=>fin(null),4000);
+      try{
+        const store=String(name).startsWith("g_")?page.commonObjs:page.objs;
+        const v=store.get(name,fin);
+        if(v)fin(v);
+      }catch(e){fin(null)}
+    });
+    for(let i=0;i<opList.fnArray.length;i++){
+      const fn=opList.fnArray[i],args=opList.argsArray[i]||[];
+      if(fn===OPS.save)stack.push({ctm:[...ctm],fill,stroke,lineW,alpha});
+      else if(fn===OPS.restore){const st=stack.pop();if(st){ctm=st.ctm;fill=st.fill;stroke=st.stroke;lineW=st.lineW;alpha=st.alpha}}
+      else if(fn===OPS.transform)ctm=matMul(ctm,args);
+      else if(fn===OPS.paintFormXObjectBegin){stack.push({ctm:[...ctm],fill,stroke,lineW,alpha});if(args[0])ctm=matMul(ctm,args[0])}
+      else if(fn===OPS.paintFormXObjectEnd){const st=stack.pop();if(st)ctm=st.ctm}
+      else if(fn===OPS.setLineWidth)lineW=args[0]||1;
+      else if(fn===OPS.setFillRGBColor)fill=rgbHex(args[0],args[1],args[2]);
+      else if(fn===OPS.setStrokeRGBColor)stroke=rgbHex(args[0],args[1],args[2]);
+      else if(fn===OPS.setFillGray){const v=(args[0]<=1?args[0]*255:args[0]);fill=rgbHex(v,v,v)}
+      else if(fn===OPS.setStrokeGray){const v=(args[0]<=1?args[0]*255:args[0]);stroke=rgbHex(v,v,v)}
+      else if(fn===OPS.setFillCMYKColor)fill=rgbHex(255*(1-args[0])*(1-args[3]),255*(1-args[1])*(1-args[3]),255*(1-args[2])*(1-args[3]));
+      else if(fn===OPS.setStrokeCMYKColor)stroke=rgbHex(255*(1-args[0])*(1-args[3]),255*(1-args[1])*(1-args[3]),255*(1-args[2])*(1-args[3]));
+      else if(fn===OPS.setGState&&Array.isArray(args[0])){
+        for(const[key,val]of args[0])if(key==="ca"||key==="CA")alpha=clamp(val,0,1);
+      }
+      else if(fn===OPS.constructPath){
+        const ops=args[0]||[],coords=args[1]||[];let ci=0,curPt=null;
+        pending={segs:[]};let seg=null;
+        const DRAW={moveTo:0,lineTo:1,curveTo:2,quadraticCurveTo:3,closePath:4,rectangle:5};
+        const is=(op,name)=>op===DRAW[name]||op===OPS[name];
+        for(const op of ops){
+          if(is(op,"moveTo")){curPt=toPct(coords[ci],coords[ci+1]);ci+=2;seg=[curPt];pending.segs.push(seg)}
+          else if(is(op,"lineTo")){curPt=toPct(coords[ci],coords[ci+1]);ci+=2;if(!seg){seg=[];pending.segs.push(seg)}seg.push(curPt)}
+          else if(is(op,"curveTo")||op===OPS.curveTo2||op===OPS.curveTo3){
+            let c1,c2,end;
+            if(is(op,"curveTo")){c1=toPct(coords[ci],coords[ci+1]);c2=toPct(coords[ci+2],coords[ci+3]);end=toPct(coords[ci+4],coords[ci+5]);ci+=6}
+            else if(op===OPS.curveTo2){c1=curPt;c2=toPct(coords[ci],coords[ci+1]);end=toPct(coords[ci+2],coords[ci+3]);ci+=4}
+            else{c1=toPct(coords[ci],coords[ci+1]);end=toPct(coords[ci+2],coords[ci+3]);c2=end;ci+=4}
+            if(curPt&&seg)for(let k=1;k<=12;k++){const t=k/12,u=1-t;
+              seg.push([u*u*u*curPt[0]+3*u*u*t*c1[0]+3*u*t*t*c2[0]+t*t*t*end[0],
+                        u*u*u*curPt[1]+3*u*u*t*c1[1]+3*u*t*t*c2[1]+t*t*t*end[1]])}
+            curPt=end;
+          }
+          else if(is(op,"quadraticCurveTo")){
+            const c1=toPct(coords[ci],coords[ci+1]),end=toPct(coords[ci+2],coords[ci+3]);ci+=4;
+            if(curPt&&seg)for(let k=1;k<=10;k++){const t=k/10,u=1-t;
+              seg.push([u*u*curPt[0]+2*u*t*c1[0]+t*t*end[0],u*u*curPt[1]+2*u*t*c1[1]+t*t*end[1]])}
+            curPt=end;
+          }
+          else if(is(op,"closePath")){if(seg&&seg.length>1)seg.push([...seg[0]])}
+          else if(is(op,"rectangle")){
+            const[x,y,w,h]=[coords[ci],coords[ci+1],coords[ci+2],coords[ci+3]];ci+=4;
+            const a=toPct(x,y),b=toPct(x+w,y),c=toPct(x+w,y+h),d=toPct(x,y+h);
+            pending.segs.push([a,b,c,d,a]);curPt=a;seg=pending.segs[pending.segs.length-1];
+          }
+        }
+      }
+      else if(fn===OPS.stroke||fn===OPS.closeStroke)finishPath({stroke:true});
+      else if(fn===OPS.fill||fn===OPS.eoFill)finishPath({fill:true});
+      else if(fn===OPS.fillStroke||fn===OPS.eoFillStroke||fn===OPS.closeFillStroke||fn===OPS.closeEOFillStroke)finishPath({fill:true,stroke:true});
+      else if(fn===OPS.endPath||fn===OPS.clip||fn===OPS.eoClip)pending=null;
+      else if(fn===OPS.paintImageXObject||fn===OPS.paintInlineImageXObject){
+        if(images.length>=40)continue;
+        const corners=[[0,0],[1,0],[0,1],[1,1]].map(([x,y])=>toPct(x,y));
+        const xs=corners.map(q=>q[0]),ys=corners.map(q=>q[1]);
+        const x=Math.min(...xs),y=Math.min(...ys),w=Math.max(...xs)-x,h=Math.max(...ys)-y;
+        if(w<.5||h<.5)continue;
+        const img=fn===OPS.paintInlineImageXObject?args[0]:await resolveImg(args[0]);
+        const png=await pdfImageToPng(img);
+        if(!png)continue;
+        const imgId="img"+(uid++);
+        imgStore[imgId]={bytes:png.bytes,type:"image/png",url:png.url};
+        images.push({type:"image",converted:true,imgId,x,y,w,h,rot:0,opacity:alpha});
+      }
+    }
+    return{paths,images};
+  }
+  async function convertPageToEditable(p){
+    if(p.src<0)throw new Error("Blank page is already editable");
+    const page=await pdfjsDoc.getPage(p.src+1);
+    const vp=page.getViewport({scale:1,rotation:((page.rotate||0)+p.rot)%360});
+    const{items,dispW,dispH}=await getTextItems(p);
+    const canvas=await renderPageCanvas(p.src,p.rot,2);
+    const lines=groupTextLines(items).slice(0,400);
+    const textObjs=lines.map(L=>{
+      const o=makeEditObj(p,L,L.str,"#ffffff",dispW);
+      o.cover=false;o.converted=true;o.color=sampleTextColor(canvas,L);
+      o.w=Math.min(100-L.x,Math.max(L.w*1.12,4));o.h=Math.max(L.h,2.2);
+      return o;
+    });
+    let paths=[],images=[];
+    try{({paths,images}=await extractGraphics(p,vp))}catch(e){}
+    p.objects=p.objects.filter(o=>!o.converted);
+    const added=[...paths,...images,...textObjs];
+    added.forEach(o=>{o.id=uid++;p.objects.push(o)});
+    p.editable=true;p.pageW=dispW;p.pageH=dispH;
+    return{text:textObjs.length,images:images.length,paths:paths.length};
+  }
+  async function convertCurrent(all){
+    const btn=$w(all?"#convert-all":"#convert-page");
+    if(btn){btn.disabled=true;btn.textContent="Converting…"}
+    try{
+      if(all){
+        let t=0,im=0,pa=0;
+        for(const p of pages){if(p.src<0)continue;
+          const r=await convertPageToEditable(p);t+=r.text;im+=r.images;pa+=r.paths}
+        pushHistory();drawPreview();
+        toast(`All pages editable ✓ ${t} text · ${im} image · ${pa} shape objects`);
+      }else{
+        const r=await convertPageToEditable(cur());
+        selObj=null;pushHistory();drawPreview();
+        toast(r.text||r.images||r.paths
+          ?`Page editable ✓ ${r.text} text · ${r.images} image · ${r.paths} shape objects — tap any object to edit`
+          :"No objects found — scanned page? Use OCR → OCR to Editable Objects");
+      }
+    }catch(e){toast(e.message||"Conversion failed")}
+    if(btn){btn.disabled=false;btn.textContent=all?"Convert All Pages":"✦ Convert This Page"}
+  }
+  async function detectForms(){
+    try{
+      const{PDFDocument}=await pdfLib();
+      const src=await PDFDocument.load(bytes.slice(),{ignoreEncryption:true});
+      const form=src.getForm();const fields=form.getFields();
+      if(!fields.length)return;
+      const srcPages=src.getPages();let added=0;
+      for(const f of fields){
+        let type="text",value="",checked=false;
+        try{
+          if(typeof f.isChecked==="function"){type="checkbox";checked=!!f.isChecked()}
+          else if(typeof f.getSelected==="function"){value=(f.getSelected()||[]).join(", ")}
+          else if(typeof f.getText==="function"){value=f.getText()||""}
+        }catch(e){}
+        for(const wd of f.acroField.getWidgets()){
+          const pref=wd.P();if(!pref)continue;
+          const pi=srcPages.findIndex(pg=>pg.ref===pref);if(pi<0)continue;
+          const p=pages.find(pp=>pp.src===pi);if(!p)continue;
+          const r=wd.getRectangle(),{width:W,height:H}=srcPages[pi].getSize();
+          const R=((srcPages[pi].getRotation().angle||0)%360+360)%360;
+          const conv=(X,Y)=>R===0?[X,1-Y]:R===90?[Y,X]:R===180?[1-X,1-Y]:[1-Y,1-X];
+          const[a,b]=[conv(r.x/W,r.y/H),conv((r.x+r.width)/W,(r.y+r.height)/H)];
+          p.objects.push({id:uid++,type:"formfield",fieldType:type,name:f.getName(),value,checked,
+            x:Math.min(a[0],b[0])*100,y:Math.min(a[1],b[1])*100,
+            w:Math.abs(b[0]-a[0])*100,h:Math.abs(b[1]-a[1])*100,rot:0,opacity:1,existing:true});
+          added++;
+        }
+      }
+      if(added){pushHistory();drawObjects();
+        toast(added+" form field(s) found — click a field to fill it")}
+    }catch(e){}
+  }
+  async function drawPreview(){
+    const wrap=$w("#pdx-canvas-wrap");if(!wrap||!pages.length)return;
+    const p=cur();
+    wrap.innerHTML=`<div id="pdx-stage" class="pdx-stage"><div class="pdfed-loading">Rendering page ${sel+1}…</div></div>`;
+    try{
+      const c=await renderPageCanvas(p.src,p.rot,2);
+      const stage=$w("#pdx-stage");stage.innerHTML="";
+      c.className="pdx-page-canvas";
+      if(p.editable){c.style.visibility="hidden";stage.classList.add("pdx-editable-stage")}
+      stage.appendChild(c);syncModeButtons();
+      const layer=document.createElement("div");layer.id="pdx-objs";layer.className="pdx-objs";stage.appendChild(layer);
+      if(watermark){const wm=document.createElement("div");wm.className="pdx-wm";wm.textContent=watermark.text;wm.style.opacity=watermark.opacity;stage.appendChild(wm)}
+      if(p.crop&&(p.crop.l||p.crop.t||p.crop.r||p.crop.b)){
+        const sh=document.createElement("div");sh.className="pdx-cropshade";
+        sh.style.left=p.crop.l+"%";sh.style.top=p.crop.t+"%";
+        sh.style.width=(100-p.crop.l-p.crop.r)+"%";sh.style.height=(100-p.crop.t-p.crop.b)+"%";
+        stage.appendChild(sh)}
+      applyZoom();bindStage(stage);drawObjects();showTextLayer(stage);
+    }catch(e){wrap.innerHTML=`<div class="result">❌ Could not preview this page.</div>`}
+    const note=$w("#pdx-page-note");if(note)note.textContent=`Page ${sel+1} / ${pages.length}`;
+    work.querySelectorAll(".pdx-thumb").forEach((el,i)=>el.classList.toggle("sel",i===sel));
+  }
+  function applyZoom(){
+    const stage=$w("#pdx-stage"),wrap=$w("#pdx-canvas-wrap");if(!stage||!wrap)return;
+    const avail=Math.max(260,wrap.clientWidth-28);
+    const w=fitMode?avail:avail*zoom;
+    stage.style.width=w+"px";
+    const zl=$w("#pdx-zoom-label");if(zl)zl.textContent=fitMode?"Fit":Math.round(zoom*100)+"%";
+    requestAnimationFrame(drawObjects);
+  }
+  function stagePos(e,stage){const r=stage.getBoundingClientRect();return{x:clamp((e.clientX-r.left)/r.width*100,0,100),y:clamp((e.clientY-r.top)/r.height*100,0,100),r}}
+  function addObject(o){o.id=uid++;cur().objects.push(o);selObj=o.id;pushHistory();drawObjects();return o}
+  function defaults(){return{color:$w("#pr-color")?$w("#pr-color").value:"#111827",size:+($w("#pr-size")||{}).value||18,font:($w("#pr-font")||{}).value||"Helvetica",stroke:($w("#pr-stroke")||{}).value||"#7c3aed",fill:($w("#pr-fill")||{}).value||"#ede9fe",strokeW:+($w("#pr-strokew")||{}).value||2}}
+  function bindStage(stage){
+    stage.onpointerdown=e=>{
+      work.focus({preventScroll:true});
+      const pos=stagePos(e,stage);
+      const handle=e.target.closest("[data-h]");
+      const objEl=e.target.closest(".pdx-obj");
+      if(handle&&selO()){startTransform(e,stage,handle.dataset.h);return}
+      if(tool==="select"){
+        if(objEl){selObj=+objEl.dataset.id;drawObjects();startMove(e,stage,objById(selObj))}
+        else{selObj=null;drawObjects()}
+        return;
+      }
+      if(tool==="edittext"){return}
+      if(tool==="note"){
+        addObject({type:"note",text:"Note",x:pos.x,y:pos.y,w:7,h:5,rot:0,opacity:1});
+        setTool("select");focusTextProp(true);return;
+      }
+      if(tool==="stamp"){
+        const st=($w("#stamp-preset")||{}).value||"APPROVED";
+        addObject({type:"stamp",text:st,x:clamp(pos.x-16,0,68),y:pos.y,w:32,h:7,rot:-8,opacity:.9,color:"#dc2626"});
+        setTool("select");return;
+      }
+      if(tool==="text"){
+        const d=defaults();
+        const o=addObject({type:"text",text:"Double-click to edit",x:pos.x,y:pos.y,w:38,h:6,rot:0,opacity:1,size:d.size,color:d.color,font:d.font,bold:false,italic:false,align:"left"});
+        setTool("select");focusTextProp();return;
+      }
+      if(["rect","circle","line","arrow","highlight","whiteout","draw","link","formfield","underline","strike"].includes(tool)){
+        startCreate(e,stage,pos);return;
+      }
+    };
+    stage.ondblclick=e=>{
+      const objEl=e.target.closest(".pdx-obj");if(!objEl)return;
+      const o=objById(+objEl.dataset.id);
+      if(o&&(o.type==="text"||o.type==="note"||o.type==="link"||o.type==="formfield")){selObj=o.id;drawObjects();focusTextProp(true)}
+    };
+  }
+  function focusTextProp(selectAll){showTab("props");const t=$w("#pr-text");if(t){t.focus();if(selectAll)t.select()}}
+  function dragLoop(e,stage,onMove,onDone){
+    const move=ev=>onMove(stagePos(ev,stage),ev);
+    const up=()=>{window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);if(onDone)onDone()};
+    window.addEventListener("pointermove",move);window.addEventListener("pointerup",up);
+  }
+  function startMove(e,stage,o){
+    if(!o)return;const start=stagePos(e,stage),ox=o.x,oy=o.y;let moved=false;
+    dragLoop(e,stage,pos=>{o.x=clamp(ox+pos.x-start.x,-o.w+4,100-4);o.y=clamp(oy+pos.y-start.y,-o.h+4,100-4);moved=true;positionObjEl(o)},()=>{if(moved){pushHistory();drawObjects()}});
+  }
+  function positionObjEl(o){const el=$w(`.pdx-obj[data-id="${o.id}"]`);if(el){el.style.left=o.x+"%";el.style.top=o.y+"%";el.style.width=o.w+"%";el.style.height=o.h+"%";el.style.transform=`rotate(${o.rot||0}deg)`}}
+  function startTransform(e,stage,h){
+    const o=selO();if(!o)return;
+    const start=stagePos(e,stage),orig={...o};
+    const cx=orig.x+orig.w/2,cy=orig.y+orig.h/2;
+    dragLoop(e,stage,(pos,ev)=>{
+      if(h==="rot"){
+        const r=stage.getBoundingClientRect();
+        const ang=Math.atan2(ev.clientY-(r.top+cy/100*r.height),ev.clientX-(r.left+cx/100*r.width))*180/Math.PI+90;
+        o.rot=Math.round(((ang%360)+360)%360);positionObjEl(o);return;
+      }
+      let x1=orig.x,y1=orig.y,x2=orig.x+orig.w,y2=orig.y+orig.h;
+      if(h.includes("l"))x1=clamp(pos.x,0,x2-2);if(h.includes("r"))x2=clamp(pos.x,x1+2,100);
+      if(h.includes("t"))y1=clamp(pos.y,0,y2-1.5);if(h.includes("b"))y2=clamp(pos.y,y1+1.5,100);
+      o.x=x1;o.y=y1;o.w=x2-x1;o.h=y2-y1;positionObjEl(o);
+    },()=>{pushHistory();drawObjects()});
+  }
+  function startCreate(e,stage,pos){
+    const d=defaults();const t=tool;
+    let o;
+    if(t==="draw"){o={type:"draw",x:pos.x,y:pos.y,w:1,h:1,rot:0,opacity:1,stroke:d.stroke,strokeW:Math.max(2,d.strokeW),points:[[0,0]],_abs:[[pos.x,pos.y]]}}
+    else if(t==="highlight")o={type:"highlight",x:pos.x,y:pos.y,w:1,h:1,rot:0,opacity:1,color:"#facc15"};
+    else if(t==="whiteout")o={type:"whiteout",x:pos.x,y:pos.y,w:1,h:1,rot:0,opacity:1};
+    else if(t==="link")o={type:"link",url:"https://",x:pos.x,y:pos.y,w:1,h:1,rot:0,opacity:1};
+    else if(t==="formfield")o={type:"formfield",fieldType:"text",name:"field"+uid,value:"",checked:false,x:pos.x,y:pos.y,w:1,h:1,rot:0,opacity:1};
+    else if(t==="underline"||t==="strike")o={type:"markup",kind:t,x:pos.x,y:pos.y,w:1,h:1,rot:0,opacity:1,color:"#2563eb"};
+    else o={type:"shape",shape:t,x:pos.x,y:pos.y,w:1,h:1,rot:0,opacity:1,stroke:d.stroke,fill:d.fill,fillOn:false,strokeW:d.strokeW};
+    o.id=uid++;cur().objects.push(o);selObj=o.id;drawObjects();
+    dragLoop(e,stage,p=>{
+      if(t==="draw"){
+        o._abs.push([p.x,p.y]);
+        const xs=o._abs.map(a=>a[0]),ys=o._abs.map(a=>a[1]);
+        o.x=Math.min(...xs);o.y=Math.min(...ys);o.w=Math.max(1,Math.max(...xs)-o.x);o.h=Math.max(1,Math.max(...ys)-o.y);
+        o.points=o._abs.map(a=>[(a[0]-o.x)/o.w*100,(a[1]-o.y)/o.h*100]);
+      }else{
+        o.x=Math.min(pos.x,p.x);o.y=Math.min(pos.y,p.y);if(t==="line"||t==="arrow")o.flip=(p.x-pos.x)*(p.y-pos.y)>0;
+        o.w=Math.max(1,Math.abs(p.x-pos.x));o.h=Math.max(1,Math.abs(p.y-pos.y));
+      }
+      drawObjects();
+    },()=>{
+      delete o._abs;
+      if(o.w<2&&o.h<2&&t!=="draw"){o.w=t==="line"||t==="arrow"?28:24;o.h=t==="line"||t==="arrow"?10:14}
+      if(t==="underline"||t==="strike")o.h=Math.max(o.h,2.5);
+      pushHistory();setTool("select");drawObjects();
+      if(t==="link"||t==="formfield")focusTextProp(true);
+    });
+  }
+  function setTool(t){
+    tool=t;
+    work.querySelectorAll("[data-tool]").forEach(b=>b.classList.toggle("active",b.dataset.tool===t));
+    const stage=$w("#pdx-stage");if(stage)stage.style.cursor=t==="select"?"default":"crosshair";
+    if(t==="watermark")showTab("wm");
+    if(stage)showTextLayer(stage);
+    if(t==="image")$w("#pdx-img-file").click();
+    if(t==="signature")$w("#pdx-sig-file").click();
+  }
+  function showTab(name){
+    work.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));
+    work.querySelectorAll("[data-pane]").forEach(p=>p.hidden=p.dataset.pane!==name);
+  }
+  function layerLabel(o){
+    return o.type==="text"?`Text — ${o.text.slice(0,22)}`:o.type==="image"?(o.converted?"Image (from PDF)":"Image / signature"):o.type==="path"?"Shape / path (from PDF)":o.type==="shape"?`Shape — ${o.shape}`:o.type==="draw"?"Pen drawing":o.type==="highlight"?"Highlight":o.type==="link"?`Link — ${(o.url||"").slice(0,22)}`:o.type==="note"?`Sticky note — ${(o.text||"").slice(0,18)}`:o.type==="stamp"?`Stamp — ${o.text}`:o.type==="formfield"?`Form field — ${o.name||""}`:o.type==="markup"?(o.kind==="strike"?"Strikethrough":"Underline"):"Whiteout";
+  }
+  function drawLayers(){
+    const el=$w("#pdx-layers");if(!el||!cur())return;
+    const items=[...visibleObjects(cur())].reverse();
+    el.innerHTML=items.length?items.map(o=>`<div class="pdx-layer${o.id===selObj?" sel":""}" data-id="${o.id}">
+      <span>${esc(layerLabel(o))}</span>
+      <button data-act="up" title="Bring forward">↑</button><button data-act="down" title="Send backward">↓</button>
+      <button data-act="eye" title="Show / hide">${o.hidden?"🙈":"👁"}</button>
+      <button data-act="del" title="Delete">🗑</button></div>`).join("")
+      :`<p class="pdx-muted">No objects on this page yet. Pick a tool on the left and tap the page.</p>`;
+    el.querySelectorAll(".pdx-layer").forEach(row=>{
+      row.onclick=e=>{
+        const o=objById(+row.dataset.id);if(!o)return;
+        const act=e.target.dataset&&e.target.dataset.act;
+        const arr=cur().objects,i=arr.indexOf(o);
+        if(act==="del"){arr.splice(i,1);if(selObj===o.id)selObj=null;pushHistory()}
+        else if(act==="eye"){o.hidden=!o.hidden;pushHistory()}
+        else if(act==="up"&&i<arr.length-1){[arr[i],arr[i+1]]=[arr[i+1],arr[i]];pushHistory()}
+        else if(act==="down"&&i>0){[arr[i],arr[i-1]]=[arr[i-1],arr[i]];pushHistory()}
+        else selObj=o.id;
+        drawObjects();
+      };
+    });
+  }
+  function drawProps(){
+    const el=$w("#pdx-props");if(!el)return;
+    const o=selO();const d=o||{};
+    el.innerHTML=`
+      <p class="pdx-muted">${o?"Selected: <b>"+esc(layerLabel(o))+"</b>":"No object selected — these settings apply to the next object you add."}</p>
+      ${o&&(o.type==="text"||o.type==="note"||o.type==="stamp")?`<label class="f">${o.type==="note"?"Note text":o.type==="stamp"?"Stamp text":"Text"}</label><textarea id="pr-text" rows="3">${esc(o.text)}</textarea>`:""}
+      ${o&&o.type==="link"?`<label class="f">Link URL</label><input type="url" id="pr-text" value="${esc(o.url||"")}" placeholder="https://example.com">`:""}
+      ${o&&o.type==="formfield"?`<label class="f">Field name</label><input type="text" id="pr-fname" value="${esc(o.name||"")}">
+        <label class="f">Field type</label><select id="pr-ftype">
+          <option value="text" ${o.fieldType!=="checkbox"?"selected":""}>Text</option>
+          <option value="checkbox" ${o.fieldType==="checkbox"?"selected":""}>Checkbox</option></select>
+        ${o.fieldType==="checkbox"
+          ?`<label class="f" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pr-fchecked" style="width:auto" ${o.checked?"checked":""}> Checked</label>`
+          :`<label class="f">Value</label><input type="text" id="pr-text" value="${esc(o.value||"")}" placeholder="Type the filled value">`}`:""}
+      <div class="pdx-grid2">
+        <div><label class="f">Font</label><select id="pr-font">
+          ${Object.keys(FONTS).map(f=>`<option ${d.font===f?"selected":""}>${f}</option>`).join("")}</select></div>
+        <div><label class="f">Font size</label><input type="number" id="pr-size" min="6" max="120" value="${d.size||18}"></div>
+        <div><label class="f">Text color</label><input type="color" id="pr-color" value="${d.color&&d.type==="text"?d.color:"#111827"}"></div>
+        <div><label class="f">Stroke / pen</label><input type="color" id="pr-stroke" value="${d.stroke||"#7c3aed"}"></div>
+        <div><label class="f">Fill color</label><input type="color" id="pr-fill" value="${d.fill||"#ede9fe"}"></div>
+        <div><label class="f">Stroke width</label><input type="number" id="pr-strokew" min="1" max="20" value="${d.strokeW||2}"></div>
+        <div><label class="f">Opacity %</label><input type="number" id="pr-opacity" min="5" max="100" value="${Math.round((d.opacity==null?1:d.opacity)*100)}"></div>
+        <div><label class="f">Rotation °</label><input type="number" id="pr-rot" min="-360" max="360" value="${d.rot||0}"></div>
+      </div>
+      <div class="pdx-seg">
+        <button id="pr-bold" class="${d.bold?"active":""}"><b>B</b></button>
+        <button id="pr-italic" class="${d.italic?"active":""}"><i>I</i></button>
+        <button data-align="left" class="${(d.align||"left")==="left"?"active":""}">⬅</button>
+        <button data-align="center" class="${d.align==="center"?"active":""}">↔</button>
+        <button data-align="right" class="${d.align==="right"?"active":""}">➡</button>
+        ${o&&o.type==="shape"?`<button id="pr-fillon" class="${o.fillOn?"active":""}">Fill</button>`:""}
+      </div>
+      ${o?`<div class="btnrow">
+        <button class="btn ghost" id="pr-dup">Duplicate</button>
+        <button class="btn ghost" id="pr-del">Delete</button>
+      </div>
+      <p class="pdx-muted">Drag to move · corner handles resize · top handle rotates · Delete key removes.</p>`:""}`;
+    const bind=(id,fn)=>{const n=el.querySelector(id);if(n)n.oninput=()=>{if(selO()){fn(selO(),n);drawObjectsKeepProps()}}};
+    bind("#pr-text",(o,n)=>{if(o.type==="link")o.url=n.value;else if(o.type==="formfield")o.value=n.value;else o.text=n.value});
+    bind("#pr-fname",(o,n)=>o.name=n.value);
+    bind("#pr-ftype",(o,n)=>{o.fieldType=n.value;setTimeout(drawObjects,0)});
+    const fchk=el.querySelector("#pr-fchecked");
+    if(fchk)fchk.onchange=()=>{if(selO()){selO().checked=fchk.checked;pushHistory();drawObjects()}};
+    bind("#pr-font",(o,n)=>o.font=n.value);
+    bind("#pr-size",(o,n)=>o.size=clamp(+n.value||18,6,120));
+    bind("#pr-color",(o,n)=>{if(o.type==="text"||o.type==="highlight")o.color=n.value});
+    bind("#pr-stroke",(o,n)=>o.stroke=n.value);
+    bind("#pr-fill",(o,n)=>o.fill=n.value);
+    bind("#pr-strokew",(o,n)=>o.strokeW=clamp(+n.value||2,1,20));
+    bind("#pr-opacity",(o,n)=>o.opacity=clamp(+n.value||100,5,100)/100);
+    bind("#pr-rot",(o,n)=>o.rot=+n.value||0);
+    el.querySelectorAll("input,select,textarea").forEach(n=>n.onchange=()=>{if(selO())pushHistory()});
+    const seg=(id,fn)=>{const n=el.querySelector(id);if(n)n.onclick=()=>{if(selO()){fn(selO());pushHistory();drawObjects()}}};
+    seg("#pr-bold",o=>o.bold=!o.bold);seg("#pr-italic",o=>o.italic=!o.italic);seg("#pr-fillon",o=>o.fillOn=!o.fillOn);
+    el.querySelectorAll("[data-align]").forEach(b=>b.onclick=()=>{if(selO()){selO().align=b.dataset.align;pushHistory();drawObjects()}});
+    const dup=el.querySelector("#pr-dup");if(dup)dup.onclick=()=>{const o=selO();const c=JSON.parse(JSON.stringify(o));c.id=uid++;c.x=clamp(c.x+3,0,95);c.y=clamp(c.y+3,0,95);cur().objects.push(c);selObj=c.id;pushHistory();drawObjects()};
+    const del=el.querySelector("#pr-del");if(del)del.onclick=deleteSelected;
+  }
+  function drawObjectsKeepProps(){
+    const layer=$w("#pdx-objs");if(!layer||!cur())return;
+    const stage=$w("#pdx-stage");const stageW=stage?stage.clientWidth:600;
+    layer.querySelectorAll(".pdx-obj").forEach(el=>{
+      const o=objById(+el.dataset.id);if(!o)return;
+      el.style.left=o.x+"%";el.style.top=o.y+"%";el.style.width=o.w+"%";el.style.height=o.h+"%";
+      el.style.opacity=o.opacity==null?1:o.opacity;el.style.transform=`rotate(${o.rot||0}deg)`;
+      const handles=el.querySelectorAll(".pdx-h");
+      el.innerHTML=objInner(o,stageW);handles.forEach(h=>el.appendChild(h));
+    });
+    drawLayers();
+  }
+  function deleteSelected(){
+    const o=selO();if(!o)return;
+    cur().objects=cur().objects.filter(x=>x.id!==o.id);selObj=null;pushHistory();drawObjects();toast("Object deleted");
+  }
+  async function drawThumbs(){
+    const strip=$w("#pdx-pages");if(!strip)return;strip.innerHTML="";
+    pages.forEach((p,i)=>{
+      const d=document.createElement("div");d.className="pdx-thumb"+(i===sel?" sel":"");d.draggable=true;d.dataset.i=i;
+      d.innerHTML=`<div class="pdx-thumb-img">…</div><b>${i+1}</b>
+        <div class="pdfed-ops">
+          <button data-op="rot" title="Rotate page">⟳</button>
+          <button data-op="dup" title="Duplicate page">⧉</button>
+          <button data-op="del" title="Delete page">🗑</button>
+        </div>`;
+      d.onclick=()=>{sel=i;selObj=null;drawPreview()};
+      d.ondragstart=e=>e.dataTransfer.setData("text/plain",String(i));
+      d.ondragover=e=>{e.preventDefault();d.classList.add("over")};
+      d.ondragleave=()=>d.classList.remove("over");
+      d.ondrop=e=>{e.preventDefault();d.classList.remove("over");
+        const from=+e.dataTransfer.getData("text/plain");if(isNaN(from)||from===i)return;
+        const[moved]=pages.splice(from,1);pages.splice(i,0,moved);sel=i;selObj=null;pushHistory();drawThumbs();drawPreview()};
+      d.querySelectorAll("[data-op]").forEach(b=>b.onclick=e=>{e.stopPropagation();const op=b.dataset.op;
+        if(op==="rot")p.rot=(p.rot+90)%360;
+        else if(op==="del"){if(pages.length<2)return toast("Keep at least 1 page in the PDF");pages.splice(i,1);sel=clamp(sel,0,pages.length-1)}
+        else if(op==="dup"){const c=JSON.parse(JSON.stringify(p));c.objects.forEach(o=>o.id=uid++);pages.splice(i+1,0,c);sel=i+1}
+        selObj=null;pushHistory();drawThumbs();drawPreview()});
+      strip.appendChild(d);
+      renderPageCanvas(p.src,p.rot,.3).then(c=>{c.className="pdfed-thumb-canvas";
+        const slot=d.querySelector(".pdx-thumb-img");if(slot){slot.innerHTML="";slot.appendChild(c)}}).catch(()=>{});
+    });
+  }
+  function workspaceHTML(){
+    const tools=[["select","↖","Select"],["edittext","✏️","Edit Text"],["text","T","Add Text"],["image","🖼","Image"],["signature","✍","Signature"],
+      ["link","🔗","Link"],["note","📌","Sticky Note"],["stamp","🏷","Stamp"],["formfield","▦","Form Field"],
+      ["rect","▭","Rectangle"],["circle","◯","Circle"],["line","╱","Line"],["arrow","➚","Arrow"],
+      ["draw","✎","Pen"],["highlight","🖍","Highlight"],["underline","U̲","Underline"],["strike","S̶","Strike"],
+      ["whiteout","▬","Whiteout"],["watermark","💧","Watermark"]];
+    return `
+    <div class="pdx">
+      <div class="pdx-topbar">
+        <div class="pdx-file"><b>${esc(file.name)}</b><span>${fmtBytes(file.size)} · ${pages.length} page(s)</span></div>
+        <div class="pdx-top-actions">
+          <button id="pdx-undo" title="Undo">↩</button><button id="pdx-redo" title="Redo">↪</button>
+          <span class="pdx-sep"></span>
+          <button id="pdx-prev" title="Previous page">‹</button><span id="pdx-page-note"></span><button id="pdx-next" title="Next page">›</button>
+          <span class="pdx-sep"></span>
+          <button id="pdx-zoom-out" title="Zoom out">−</button><span id="pdx-zoom-label">Fit</span>
+          <button id="pdx-zoom-in" title="Zoom in">+</button><button id="pdx-fit" title="Fit page">Fit</button>
+          <span class="pdx-sep"></span>
+          <span class="pdx-mode-seg"><button id="mode-overlay" title="Original page with objects on top">Overlay</button><button id="mode-editable" title="Whole page as editable objects">✦ Editable Objects</button></span>
+          <button class="btn gold pdx-dl" id="dl-pdf">⬇ Download PDF</button>
+        </div>
+      </div>
+      <div class="pdx-body">
+        <div class="pdx-rail">${tools.map(([t,icon,label])=>`<button data-tool="${t}" title="${label}"><span>${icon}</span><small>${label}</small></button>`).join("")}</div>
+        <div class="pdx-pages-col"><div class="pdx-col-title">Pages</div><div id="pdx-pages" class="pdx-pages"></div>
+          <p class="pdx-muted pdx-pages-hint">Drag thumbnails to reorder.</p></div>
+        <div class="pdx-canvas-col"><p class="pdx-mode-note" id="pdx-mode-note"></p><div id="pdx-canvas-wrap" class="pdx-canvas-wrap"></div>
+          <div class="result" id="out" hidden></div></div>
+        <div class="pdx-side">
+          <div class="pdx-tabs">
+            <button data-tab="props" class="active">Properties</button>
+            <button data-tab="layers">Layers</button>
+            <button data-tab="ocr">OCR</button>
+            <button data-tab="wm">Watermark</button>
+            <button data-tab="page">Page</button>
+          </div>
+          <div data-pane="props"><div id="pdx-props"></div></div>
+          <div data-pane="layers" hidden><div id="pdx-layers"></div></div>
+          <div data-pane="ocr" hidden>
+            <label class="f">Text language</label><select id="ocr-lang">
+              <option value="eng">English</option><option value="eng+hin">English + Hindi</option><option value="hin">Hindi</option></select>
+            <div class="btnrow"><button class="btn" id="ocr-page">OCR This Page</button>
+            <button class="btn ghost" id="ocr-all">OCR All Pages</button></div>
+            <div class="result" id="ocr-prog" hidden></div>
+            <label class="f">Extracted text</label>
+            <textarea id="ocr-out" placeholder="OCR text will appear here…" style="min-height:150px"></textarea>
+            <div class="btnrow"><button class="btn gold" id="ocr-objects">✦ OCR to Editable Objects</button></div>
+            <p class="pdx-muted">Scanned page? This turns OCR words into editable text objects over the page image — move, edit or delete any line.</p>
+            <div class="btnrow"><button class="btn" id="ocr-copy">📋 Copy</button>
+            <button class="btn ghost" id="ocr-dl">⬇ .txt</button></div>
+            <label class="f" style="display:flex;gap:8px;align-items:center">
+              <input type="checkbox" id="ocr-layer" style="width:auto"> Invisible OCR text layer in downloaded PDF (searchable)</label>
+          </div>
+          <div data-pane="wm" hidden>
+            <label class="f">Watermark text (all pages)</label><input type="text" id="wm" placeholder="e.g. CONFIDENTIAL">
+            <label class="f">Opacity %</label><input type="number" id="wm-op" value="18" min="5" max="80">
+            <div class="btnrow"><button class="btn" id="set-wm">Apply Watermark</button>
+            <button class="btn ghost" id="clear-wm">Remove</button></div>
+            <p id="wm-note" class="pdx-muted"></p>
+          </div>
+
+          <div data-pane="page" hidden>
+            <label class="f">Convert to Editable (full object import)</label>
+            <div class="btnrow"><button class="btn gold" id="convert-page">✦ Convert This Page</button>
+            <button class="btn ghost" id="convert-all">Convert All Pages</button></div>
+            <p class="pdx-muted">Like opening the PDF in a design editor: every text line, image and vector shape becomes a movable object and the original background is hidden. Download rebuilds the page from objects. Honest limits: fonts are matched to the closest standard font, complex gradients/patterns and some vector effects may simplify, and scanned pages need OCR objects instead.</p>
+            <label class="f">Find &amp; replace text (all pages)</label>
+            <input type="text" id="fr-find" placeholder="Find">
+            <input type="text" id="fr-rep" placeholder="Replace with" style="margin-top:6px">
+            <div class="btnrow"><button class="btn" id="fr-go">Replace All</button></div>
+            <label class="f">Stamp preset</label>
+            <select id="stamp-preset"><option>APPROVED</option><option>PAID</option><option>DRAFT</option>
+              <option>CONFIDENTIAL</option><option>RECEIVED</option><option>CANCELLED</option></select>
+            <label class="f">Crop margins % (left / top / right / bottom)</label>
+            <div class="pdx-grid2">
+              <input type="number" id="crop-l" min="0" max="45" value="0"><input type="number" id="crop-t" min="0" max="45" value="0">
+              <input type="number" id="crop-r" min="0" max="45" value="0"><input type="number" id="crop-b" min="0" max="45" value="0">
+            </div>
+            <div class="btnrow"><button class="btn" id="crop-page">Crop This Page</button>
+            <button class="btn ghost" id="crop-all">Crop All</button>
+            <button class="btn ghost" id="crop-clear">Clear Crop</button></div>
+            <label class="f">Extract pages (e.g. 1-3,5)</label>
+            <input type="text" id="extract-range" placeholder="1-3,5">
+            <div class="btnrow"><button class="btn" id="extract-go">⬇ Extract Pages</button>
+            <button class="btn ghost" id="blank-page">＋ Blank Page</button></div>
+            <label class="f">Download compression</label>
+            <select id="dl-compress"><option value="">Normal</option>
+              <option value="1">Compressed (smaller file)</option></select>
+            <label class="f">PDF title / author (metadata)</label>
+            <input type="text" id="meta-title" placeholder="Title">
+            <input type="text" id="meta-author" placeholder="Author" style="margin-top:6px">
+            <p class="pdx-muted">Edit Text: click any existing text on the page to change it. Scanned pages have no text layer — run OCR first, then add text.</p>
+          </div>
+        </div>
+      </div>
+      <input type="file" id="pdx-img-file" accept="image/png,image/jpeg" hidden>
+      <input type="file" id="pdx-sig-file" accept="image/png,image/jpeg" hidden>
+    </div>`;
+  }
+  bindGeneric(body,async f=>{
+    const pdf=f.find(x=>x.type==="application/pdf"||/\.pdf$/i.test(x.name));
+    if(!pdf)return toast("Please choose a PDF file");
+    file=pdf;work.hidden=false;
+    work.innerHTML=`<div class="result">Loading PDF editor…</div>`;
+    try{
+      bytes=new Uint8Array(await file.arrayBuffer());
+      await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+      if(!window.pdfjsLib)throw new Error("PDF preview library failed to load");
+      pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      pdfjsDoc=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
+      pages=Array.from({length:pdfjsDoc.numPages},(_,i)=>({src:i,rot:0,objects:[],ocrText:"",ocrWords:null}));
+      sel=0;selObj=null;watermark=null;tool="select";zoom=1;fitMode=true;history=[];hIndex=-1;
+      work.innerHTML=workspaceHTML();
+      pushHistory();
+      drawThumbs();drawPreview();setTool("select");showTab("props");
+      work.scrollIntoView({behavior:"smooth",block:"nearest"});
+      work.querySelectorAll("[data-tool]").forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+      work.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+      detectForms();
+      $w("#mode-overlay").onclick=()=>{cur().editable=false;selObj=null;pushHistory();drawPreview();toast("Overlay mode — original page visible")};
+      $w("#mode-editable").onclick=async()=>{
+        if(cur().objects.some(o=>o.converted)){cur().editable=true;selObj=null;pushHistory();drawPreview()}
+        else await convertCurrent(false);
+      };
+      $w("#convert-page").onclick=()=>convertCurrent(false);
+      $w("#convert-all").onclick=()=>convertCurrent(true);
+      $w("#crop-page").onclick=()=>{cur().crop={l:+$w("#crop-l").value||0,t:+$w("#crop-t").value||0,r:+$w("#crop-r").value||0,b:+$w("#crop-b").value||0};pushHistory();drawPreview();toast("Page cropped ✓")};
+      $w("#crop-all").onclick=()=>{const c={l:+$w("#crop-l").value||0,t:+$w("#crop-t").value||0,r:+$w("#crop-r").value||0,b:+$w("#crop-b").value||0};pages.forEach(p=>p.crop={...c});pushHistory();drawPreview();toast("All pages cropped ✓")};
+      $w("#crop-clear").onclick=()=>{pages.forEach(p=>p.crop=null);pushHistory();drawPreview();toast("Crop cleared")};
+      $w("#blank-page").onclick=()=>{pages.splice(sel+1,0,{src:-1,rot:0,objects:[],ocrText:"",ocrWords:null,crop:null});sel++;selObj=null;pushHistory();drawThumbs();drawPreview();toast("Blank page added ✓")};
+      $w("#fr-go").onclick=async()=>{
+        const find=$w("#fr-find").value,repT=$w("#fr-rep").value;
+        if(!find)return toast("Type text to find first");
+        let count=0;
+        for(const p of pages){
+          const{items,dispW}=await getTextItems(p);
+          for(const it of items){
+            if(count>=200)break;
+            if(it.str.includes(find)){p.objects.push({...makeEditObj(p,it,it.str.split(find).join(repT),"#ffffff",dispW),id:uid++});count++}
+          }
+        }
+        if(count){pushHistory();drawObjects();toast(count+" replacement(s) made ✓")}
+        else toast("Text not found — scanned pages need OCR first");
+      };
+      $w("#pdx-undo").onclick=()=>{if(hIndex>0){hIndex--;restore(history[hIndex])}};
+      $w("#pdx-redo").onclick=()=>{if(hIndex<history.length-1){hIndex++;restore(history[hIndex])}};
+      $w("#pdx-prev").onclick=()=>{if(sel>0){sel--;selObj=null;drawPreview()}};
+      $w("#pdx-next").onclick=()=>{if(sel<pages.length-1){sel++;selObj=null;drawPreview()}};
+      $w("#pdx-zoom-in").onclick=()=>{const base=fitMode?1:zoom;fitMode=false;zoom=clamp(base*1.25,.3,4);applyZoom()};
+      $w("#pdx-zoom-out").onclick=()=>{fitMode=false;zoom=clamp(zoom/1.25,.3,4);applyZoom()};
+      $w("#pdx-fit").onclick=()=>{fitMode=true;zoom=1;applyZoom()};
+      const addImageFile=async(input,isSig)=>{
+        const f=input.files[0];input.value="";setTool("select");if(!f)return;
+        const buf=new Uint8Array(await f.arrayBuffer());
+        const imgId="img"+(uid++);
+        imgStore[imgId]={bytes:buf,type:f.type,url:URL.createObjectURL(f)};
+        const probe=new Image();
+        probe.onload=()=>{const ar=probe.naturalHeight/Math.max(1,probe.naturalWidth);
+          addObject({type:"image",imgId,x:isSig?58:30,y:isSig?78:30,w:isSig?34:40,h:clamp((isSig?34:40)*ar*.72,4,80),rot:0,opacity:1});
+          toast(isSig?"Signature added ✓":"Image added ✓")};
+        probe.onerror=()=>addObject({type:"image",imgId,x:30,y:30,w:40,h:24,rot:0,opacity:1});
+        probe.src=imgStore[imgId].url;
+      };
+      $w("#pdx-img-file").onchange=e=>addImageFile(e.target,false);
+      $w("#pdx-sig-file").onchange=e=>addImageFile(e.target,true);
+      $w("#set-wm").onclick=()=>{
+        const t=$w("#wm").value.trim();if(!t)return toast("Type watermark text first");
+        watermark={text:t,opacity:clamp(+$w("#wm-op").value||18,5,80)/100};
+        $w("#wm-note").textContent=`Watermark "${t}" on all ${pages.length} page(s).`;
+        pushHistory();drawPreview();toast("Watermark set ✓")};
+      $w("#clear-wm").onclick=()=>{watermark=null;$w("#wm").value="";$w("#wm-note").textContent="";pushHistory();drawPreview();toast("Watermark removed")};
+      async function runOcr(indices){
+        const prog=$w("#ocr-prog"),out=$w("#ocr-out");
+        prog.hidden=false;prog.textContent="Loading OCR engine (first time only)…";
+        try{
+          await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+          if(!window.Tesseract)throw new Error("OCR engine failed to load");
+          const parts=[];
+          for(const idx of indices){
+            const p=pages[idx];
+            prog.innerHTML=`Reading page ${idx+1} of ${pages.length}…`;
+            const c=await renderPageCanvas(p.src,p.rot,2.2);
+            const res=await window.Tesseract.recognize(c,$w("#ocr-lang").value,{
+              logger:m=>{if(m.status==="recognizing text")
+                prog.innerHTML=`Reading page ${idx+1}… <b>${Math.round((m.progress||0)*100)}%</b>`}});
+            p.ocrText=(res.data.text||"").trim();
+            p.ocrWords=(res.data.words||[]).map(wd=>({text:wd.text,bbox:wd.bbox,cw:c.width,ch:c.height}));
+            parts.push(indices.length>1?`--- Page ${idx+1} ---\n${p.ocrText}`:p.ocrText);
+          }
+          out.value=parts.join("\n\n").trim();
+          prog.innerHTML=out.value?"✅ OCR done. Check the text — OCR can make mistakes.":
+            "No readable text found. Try a clearer scanned page.";
+          if(out.value)toast("OCR text extracted ✓");
+          return true;
+        }catch(e){prog.innerHTML="❌ "+esc(e.message||"OCR failed. Check your internet and try again.")}}
+      $w("#ocr-objects").onclick=async()=>{
+        const p=cur();
+        if(!p.ocrWords||!p.ocrWords.length){const ok=await runOcr([sel]);if(!ok||!p.ocrWords||!p.ocrWords.length)return toast("OCR found no words on this page")}
+        const words=p.ocrWords.filter(wd=>wd.text&&wd.bbox);
+        if(!words.length)return toast("OCR found no words on this page");
+        /* page image as movable background object */
+        if(!p.objects.some(o=>o.ocrBg)){
+          const c=await renderPageCanvas(p.src,p.rot,2);
+          const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+          if(blob){const imgId="img"+(uid++);
+            imgStore[imgId]={bytes:new Uint8Array(await blob.arrayBuffer()),type:"image/png",url:URL.createObjectURL(blob)};
+            p.objects.unshift({id:uid++,type:"image",converted:true,ocrBg:true,imgId,x:0,y:0,w:100,h:100,rot:0,opacity:1});}
+        }
+        p.objects=p.objects.filter(o=>!o.ocrObj);
+        const sorted=[...words].sort((a,b)=>((a.bbox.y0+a.bbox.y1)-(b.bbox.y0+b.bbox.y1))||(a.bbox.x0-b.bbox.x0));
+        const lines=[];
+        for(const wd of sorted){
+          const cy=(wd.bbox.y0+wd.bbox.y1)/2,hh=Math.max(4,wd.bbox.y1-wd.bbox.y0);
+          let line=lines.find(L=>Math.abs(L.cy-cy)<Math.max(L.hh,hh)*.6);
+          if(!line){line={words:[],cy,hh};lines.push(line)}
+          line.words.push(wd);
+        }
+        let added=0;
+        for(const L of lines.slice(0,300)){
+          L.words.sort((a,b)=>a.bbox.x0-b.bbox.x0);
+          const w0=L.words[0],x0=Math.min(...L.words.map(w=>w.bbox.x0)),x1=Math.max(...L.words.map(w=>w.bbox.x1));
+          const y0=Math.min(...L.words.map(w=>w.bbox.y0)),y1=Math.max(...L.words.map(w=>w.bbox.y1));
+          const page=await pdfjsDoc.getPage(p.src+1);
+          const vp=page.getViewport({scale:1,rotation:((page.rotate||0)+p.rot)%360});
+          p.pageW=vp.width;p.pageH=vp.height;
+          p.objects.push({id:uid++,type:"text",converted:true,ocrObj:true,
+            text:L.words.map(w=>w.text).join(" "),
+            x:x0/w0.cw*100,y:y0/w0.ch*100,w:Math.max(4,(x1-x0)/w0.cw*100*1.1),h:Math.max(2,(y1-y0)/w0.ch*100),
+            rot:0,opacity:1,size:clamp((y1-y0)/w0.ch*vp.height*612/vp.width,6,120),
+            color:"#111827",font:"Helvetica",bold:false,italic:false,align:"left",
+            cover:true,coverColor:"#ffffff"});
+          added++;
+        }
+        p.editable=true;selObj=null;pushHistory();drawPreview();
+        toast(added+" OCR text object(s) created ✓ — tap any line to edit");
+      };
+      $w("#ocr-page").onclick=()=>runOcr([sel]);
+      $w("#ocr-all").onclick=()=>runOcr(pages.map((_,i)=>i));
+      $w("#ocr-copy").onclick=()=>{const v=$w("#ocr-out").value;v?copyText(v,"Text copied"):toast("Run OCR first")};
+      $w("#ocr-dl").onclick=()=>{const v=$w("#ocr-out").value;
+        if(!v)return toast("Run OCR first");
+        download(new Blob([v],{type:"text/plain"}),baseName(file.name)+"-ocr.txt");toast("Downloaded ✓")};
+      work.onkeydown=e=>{
+        const tag=(e.target.tagName||"").toLowerCase();
+        if(tag==="input"||tag==="textarea"||tag==="select"||e.target.isContentEditable)return;
+        if((e.key==="Delete"||e.key==="Backspace")&&selO()){e.preventDefault();deleteSelected()}
+        else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"){e.preventDefault();$w("#pdx-undo").click()}
+        else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="y"){e.preventDefault();$w("#pdx-redo").click()}
+        else if(selO()&&e.key.startsWith("Arrow")){e.preventDefault();const o=selO(),s=e.shiftKey?2:.5;
+          if(e.key==="ArrowLeft")o.x-=s;if(e.key==="ArrowRight")o.x+=s;
+          if(e.key==="ArrowUp")o.y-=s;if(e.key==="ArrowDown")o.y+=s;
+          positionObjEl(o);pushHistory()}
+      };
+      work.tabIndex=0;
+      let rzT;window.addEventListener("resize",()=>{clearTimeout(rzT);rzT=setTimeout(applyZoom,180)});
+      async function exportPdf(indices,suffix){
+        const out=$w("#out");out.hidden=false;out.textContent="Building edited PDF…";
+        try{
+          const {PDFDocument,StandardFonts,rgb,degrees,PDFName,PDFString}=await pdfLib();
+          const src=await PDFDocument.load(bytes.slice(),{ignoreEncryption:true});
+          const doc=await PDFDocument.create();
+          const fontMap={};
+          const getFont=async(name,bold,italic)=>{
+            const key=name+(bold?"B":"")+(italic?"I":"");
+            if(fontMap[key])return fontMap[key];
+            const table={Helvetica:[StandardFonts.Helvetica,StandardFonts.HelveticaBold,StandardFonts.HelveticaOblique,StandardFonts.HelveticaBoldOblique],
+              Times:[StandardFonts.TimesRoman,StandardFonts.TimesRomanBold,StandardFonts.TimesRomanItalic,StandardFonts.TimesRomanBoldItalic],
+              Courier:[StandardFonts.Courier,StandardFonts.CourierBold,StandardFonts.CourierOblique,StandardFonts.CourierBoldOblique]};
+            const arr=table[name]||table.Helvetica;
+            fontMap[key]=await doc.embedFont(arr[(bold?1:0)+(italic?2:0)]);
+            return fontMap[key];
+          };
+          const realIdx=indices.filter(i=>pages[i].src>=0&&!pages[i].editable);
+          const copiedList=await doc.copyPages(src,realIdx.map(i=>pages[i].src));
+          const copiedMap={};realIdx.forEach((pi,k)=>copiedMap[pi]=copiedList[k]);
+          for(let ii=0;ii<indices.length;ii++){
+            const i=indices[ii],p=pages[i];
+            const page=(p.src<0||p.editable)?doc.addPage([p.pageW||612,p.pageH||792]):doc.addPage(copiedMap[i]);
+            const annots=[];let hasForm=false;
+            const origRot=p.editable?0:((page.getRotation().angle||0)%360+360)%360;
+            const R=p.editable?0:(origRot+p.rot)%360;
+            if(p.rot&&!p.editable)page.setRotation(degrees(R));
+            const {width:W,height:H}=page.getSize();
+            const dispW=(R===90||R===270)?H:W,dispH=(R===90||R===270)?W:H;
+            // display % (top-left origin, as user sees it) -> PDF points (bottom-left, unrotated)
+            const pt=(u,v)=>{
+              let X,Y;
+              if(R===0){X=u;Y=1-v}else if(R===90){X=v;Y=u}
+              else if(R===180){X=1-u;Y=1-v}else{X=1-v;Y=1-u}
+              return{x:X*W,y:Y*H};
+            };
+            const anchor=(o,wPt,hPt)=>{
+              const c=pt((o.x+o.w/2)/100,(o.y+o.h/2)/100);
+              const theta=(R-(o.rot||0))*Math.PI/180;
+              return{x:c.x-(Math.cos(theta)*wPt/2-Math.sin(theta)*hPt/2),
+                     y:c.y-(Math.sin(theta)*wPt/2+Math.cos(theta)*hPt/2),
+                     rotate:degrees(R-(o.rot||0))};
+            };
+            for(const o of p.objects){
+              if(o.hidden)continue;
+              if(o.converted&&!p.editable)continue;
+              const wPt=o.w/100*dispW,hPt=o.h/100*dispH,op=o.opacity==null?1:o.opacity;
+              if(o.type==="link"||o.type==="note"){
+                const c1=pt(o.x/100,o.y/100),c2=pt((o.x+o.w)/100,(o.y+o.h)/100);
+                const rect=[Math.min(c1.x,c2.x),Math.min(c1.y,c2.y),Math.max(c1.x,c2.x),Math.max(c1.y,c2.y)];
+                if(o.type==="link"&&o.url&&/^https?:\/\//i.test(o.url)){
+                  annots.push(doc.context.register(doc.context.obj({
+                    Type:"Annot",Subtype:"Link",Rect:rect,Border:[0,0,0],F:4,
+                    A:{Type:"Action",S:"URI",URI:PDFString.of(o.url)}})));
+                }else if(o.type==="note"){
+                  const a=anchor(o,wPt,hPt);
+                  page.drawRectangle({x:a.x,y:a.y,width:wPt,height:hPt,color:rgb(1,.85,.2),opacity:.95,rotate:a.rotate});
+                  annots.push(doc.context.register(doc.context.obj({
+                    Type:"Annot",Subtype:"Text",Rect:rect,Contents:PDFString.of(o.text||"Note"),
+                    Open:false,C:[1,.85,.2],Name:"Comment",F:4})));
+                }
+              }else if(o.type==="stamp"){
+                const a=anchor(o,wPt,hPt),col=rgb(...hexRgb(o.color||"#dc2626"));
+                page.drawRectangle({x:a.x,y:a.y,width:wPt,height:hPt,borderColor:col,
+                  borderWidth:2.2,opacity:0,borderOpacity:op,rotate:a.rotate});
+                const font=await getFont("Helvetica",true,false);
+                const clean=(o.text||"APPROVED").replace(/[^\x20-\x7E]/g,"?");
+                const size=Math.min(hPt*.55,wPt/Math.max(1,clean.length)*1.55);
+                const tw=font.widthOfTextAtSize(clean,size);
+                const ta=anchor(o,tw,size);
+                page.drawText(clean,{x:ta.x,y:ta.y,size,font,color:col,opacity:op,rotate:ta.rotate});
+              }else if(o.type==="markup"){
+                const yv=o.kind==="strike"?(o.y+o.h/2)/100:(o.y+o.h)/100;
+                page.drawLine({start:pt(o.x/100,yv),end:pt((o.x+o.w)/100,yv),
+                  thickness:Math.max(1.2,dispW*.003),color:rgb(...hexRgb(o.color||"#2563eb")),opacity:op});
+              }else if(o.type==="formfield"){
+                hasForm=true;
+                const c1=pt(o.x/100,o.y/100),c2=pt((o.x+o.w)/100,(o.y+o.h)/100);
+                const fx=Math.min(c1.x,c2.x),fy=Math.min(c1.y,c2.y),
+                      fw=Math.abs(c2.x-c1.x),fh=Math.abs(c2.y-c1.y);
+                try{
+                  const form=doc.getForm();
+                  let name=(o.name||"field").replace(/[^A-Za-z0-9_.-]/g,"_")||"field";
+                  let base=name,n=2;
+                  while(form.getFieldMaybe(name)){name=base+"_"+(n++)}
+                  if(o.fieldType==="checkbox"){
+                    const cb=form.createCheckBox(name);
+                    cb.addToPage(page,{x:fx,y:fy,width:Math.min(fw,fh),height:Math.min(fw,fh)});
+                    if(o.checked)cb.check();
+                  }else{
+                    const tf=form.createTextField(name);
+                    tf.addToPage(page,{x:fx,y:fy,width:fw,height:fh,
+                      fontSize:clamp(fh*.55,7,16),borderWidth:1,
+                      borderColor:rgb(.55,.6,.7),backgroundColor:rgb(.97,.98,1)});
+                    if(o.value)tf.setText(String(o.value).replace(/[^\x20-\x7E]/g,"?"));
+                  }
+                }catch(e){}
+              }else if(o.type==="text"){
+                if(o.cover){const ca=anchor(o,wPt,hPt);
+                  page.drawRectangle({x:ca.x,y:ca.y,width:wPt,height:hPt,
+                    color:rgb(...hexRgb(o.coverColor||"#ffffff")),opacity:1,rotate:ca.rotate})}
+                const font=await getFont(o.font||"Helvetica",!!o.bold,!!o.italic);
+                const size=(o.size||18)*dispW/612;
+                const lines=String(o.text||"").split("\n");
+                lines.forEach((line,li)=>{
+                  const clean=line.replace(/[^\x20-\x7E]/g,"?");
+                  const tw=font.widthOfTextAtSize(clean,size);
+                  const off=o.align==="center"?(wPt-tw)/2:o.align==="right"?wPt-tw:0;
+                  const a=anchor({x:o.x+off/dispW*100,y:o.y,w:o.w-off/dispW*100,h:o.h},tw,size);
+                  const lineShift=li*size*1.25;
+                  const theta=(R-(o.rot||0))*Math.PI/180;
+                  page.drawText(clean,{x:a.x+Math.sin(theta)*lineShift,y:a.y-Math.cos(theta)*lineShift,
+                    size,font,color:rgb(...hexRgb(o.color)),opacity:op,rotate:a.rotate});
+                });
+              }else if(o.type==="image"){
+                const im=imgStore[o.imgId];if(!im)continue;
+                const emb=im.type==="image/png"?await doc.embedPng(im.bytes):await doc.embedJpg(im.bytes);
+                const a=anchor(o,wPt,hPt);
+                page.drawImage(emb,{x:a.x,y:a.y,width:wPt,height:hPt,opacity:op,rotate:a.rotate});
+              }else if(o.type==="whiteout"||o.type==="highlight"){
+                const a=anchor(o,wPt,hPt);
+                const col=o.type==="whiteout"?rgb(1,1,1):rgb(...hexRgb(o.color||"#facc15"));
+                page.drawRectangle({x:a.x,y:a.y,width:wPt,height:hPt,color:col,
+                  opacity:o.type==="highlight"?op*.45:op,rotate:a.rotate});
+              }else if(o.type==="shape"&&(o.shape==="rect"||o.shape==="circle")){
+                const a=anchor(o,wPt,hPt);
+                const opts={color:o.fillOn?rgb(...hexRgb(o.fill)):undefined,
+                  borderColor:rgb(...hexRgb(o.stroke)),borderWidth:(o.strokeW||2)*dispW/612,
+                  opacity:o.fillOn?op:0,borderOpacity:op,rotate:a.rotate};
+                if(o.shape==="rect")page.drawRectangle({x:a.x,y:a.y,width:wPt,height:hPt,...opts});
+                else{const c=pt((o.x+o.w/2)/100,(o.y+o.h/2)/100);page.drawEllipse({x:c.x,y:c.y,xScale:wPt/2,yScale:hPt/2,...opts})}
+              }else if(o.type==="shape"&&(o.shape==="line"||o.shape==="arrow")){
+                const s=o.flip?pt(o.x/100,o.y/100):pt(o.x/100,(o.y+o.h)/100),en=o.flip?pt((o.x+o.w)/100,(o.y+o.h)/100):pt((o.x+o.w)/100,o.y/100);
+                const col=rgb(...hexRgb(o.stroke)),th=(o.strokeW||2)*dispW/612;
+                page.drawLine({start:s,end:en,thickness:th,color:col,opacity:op});
+                if(o.shape==="arrow"){
+                  const ang=Math.atan2(en.y-s.y,en.x-s.x),len=Math.max(10,dispW*.025);
+                  [2.65,-2.65].forEach(off=>page.drawLine({start:en,
+                    end:{x:en.x+len*Math.cos(ang+off),y:en.y+len*Math.sin(ang+off)},
+                    thickness:th,color:col,opacity:op}));
+                }
+              }else if(o.type==="path"&&o.segs&&o.segs.length){
+                const col=rgb(...hexRgb(o.stroke||"#000000")),th=Math.max(.5,(o.strokeW||1.5)*dispW/612);
+                for(const seg of o.segs){
+                  if(seg.length<2)continue;
+                  if(o.fillOn&&o.closed&&seg.length>2){
+                    try{
+                      const pathStr=seg.map((q,k)=>(k?"L":"M")+" "+(q[0]/100*wPt).toFixed(2)+" "+(q[1]/100*hPt).toFixed(2)).join(" ")+" Z";
+                      const tl=pt(o.x/100,o.y/100);
+                      page.drawSvgPath(pathStr,{x:tl.x,y:tl.y,scale:1,
+                        color:rgb(...hexRgb(o.fill||"#000000")),opacity:op,
+                        borderColor:o.strokeOn===false?undefined:col,borderWidth:o.strokeOn===false?0:th,borderOpacity:op});
+                      continue;
+                    }catch(e){}
+                  }
+                  if(o.strokeOn!==false)for(let k=1;k<seg.length;k++){
+                    const a=pt((o.x+seg[k-1][0]/100*o.w)/100,(o.y+seg[k-1][1]/100*o.h)/100);
+                    const b=pt((o.x+seg[k][0]/100*o.w)/100,(o.y+seg[k][1]/100*o.h)/100);
+                    page.drawLine({start:a,end:b,thickness:th,color:col,opacity:op});
+                  }
+                }
+              }else if(o.type==="draw"&&o.points&&o.points.length>1){
+                const col=rgb(...hexRgb(o.stroke)),th=Math.max(1,(o.strokeW||3)*dispW/612);
+                for(let k=1;k<o.points.length;k++){
+                  const a=pt((o.x+o.points[k-1][0]/100*o.w)/100,(o.y+o.points[k-1][1]/100*o.h)/100);
+                  const b=pt((o.x+o.points[k][0]/100*o.w)/100,(o.y+o.points[k][1]/100*o.h)/100);
+                  page.drawLine({start:a,end:b,thickness:th,color:col,opacity:op});
+                }
+              }
+            }
+            if(hasForm){try{page.node.delete(PDFName.of("Annots"))}catch(e){}}
+            if(annots.length){
+              try{
+                const existing=page.node.Annots();
+                const arr=existing?existing.asArray():[];
+                page.node.set(PDFName.of("Annots"),doc.context.obj([...arr,...annots]));
+              }catch(e){page.node.set(PDFName.of("Annots"),doc.context.obj(annots))}
+            }
+            if(p.crop&&(p.crop.l||p.crop.t||p.crop.r||p.crop.b)){
+              const c1=pt(p.crop.l/100,p.crop.t/100),c2=pt(1-p.crop.r/100,1-p.crop.b/100);
+              page.setCropBox(Math.min(c1.x,c2.x),Math.min(c1.y,c2.y),
+                Math.abs(c2.x-c1.x),Math.abs(c2.y-c1.y));
+            }
+            if(watermark){
+              const font=await getFont("Helvetica",true,false);
+              const size=Math.max(28,dispW/11);
+              const clean=watermark.text.replace(/[^\x20-\x7E]/g,"?");
+              const tw=font.widthOfTextAtSize(clean,size);
+              const a=anchor({x:50-tw/dispW*50,y:50,w:tw/dispW*100,h:size/dispH*100,rot:-45},tw,size);
+              page.drawText(clean,{x:a.x,y:a.y,size,font,color:rgb(.55,.58,.68),
+                opacity:watermark.opacity,rotate:a.rotate});
+            }
+            if($w("#ocr-layer").checked&&p.ocrWords&&p.ocrWords.length){
+              const font=await getFont("Helvetica",false,false);
+              for(const wd of p.ocrWords){
+                if(!wd.text||!wd.bbox)continue;
+                const u=wd.bbox.x0/wd.cw,v=wd.bbox.y1/wd.ch;
+                const pos=pt(u,v),hgt=Math.max(4,(wd.bbox.y1-wd.bbox.y0)/wd.ch*dispH);
+                try{page.drawText(wd.text.replace(/[^\x20-\x7E]/g,""),{
+                  x:pos.x,y:pos.y,size:hgt,font,color:rgb(1,1,1),opacity:0,rotate:degrees(R)})}catch(e){}
+              }
+            }
+          }
+          const mt=($w("#meta-title")||{}).value,ma=($w("#meta-author")||{}).value;
+          if(mt)doc.setTitle(mt);if(ma)doc.setAuthor(ma);
+          doc.setProducer("1QTools PDF Editor");
+          const compress=($w("#dl-compress")||{}).value==="1";
+          const outBytes=await doc.save({useObjectStreams:compress});
+          download(new Blob([outBytes],{type:"application/pdf"}),baseName(file.name)+suffix);
+          out.innerHTML=`✅ PDF downloaded — <b>${indices.length}</b> page(s), ${fmtBytes(outBytes.length)}${compress?" (compressed)":""}.`;
+        }catch(e){out.innerHTML="❌ "+esc(e.message||"Could not build the edited PDF. The file may be password-protected.")}}
+      $w("#dl-pdf").onclick=()=>exportPdf(pages.map((_,i)=>i),"-edited.pdf");
+      $w("#extract-go").onclick=()=>{
+        const raw=($w("#extract-range").value||"").trim();
+        if(!raw)return toast("Type pages to extract, e.g. 1-3,5");
+        const idx=new Set();
+        raw.split(",").forEach(part=>{
+          const m=part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);if(!m)return;
+          let a=+m[1],b=m[2]?+m[2]:a;if(b<a)[a,b]=[b,a];
+          for(let n=a;n<=b;n++)if(n>=1&&n<=pages.length)idx.add(n-1);
+        });
+        if(!idx.size)return toast("No valid pages in that range");
+        exportPdf([...idx].sort((x,y)=>x-y),"-extracted.pdf");
+      };
+    }catch(e){
+      work.innerHTML=`<div class="result">❌ ${esc(e.message||"Could not open this PDF. It may be password-protected or damaged.")}</div>`;
+    }
+  });
+};
 
 /* ----- video helpers ----- */
 function videoTool(body,label,setup){
@@ -1699,6 +2874,365 @@ RENDER.gifmaker=body=>{
   });
 };
 
+
+/* ---------- PDF convert / compress, image convert, enhancer, WhatsApp, video/audio extract ---------- */
+const CRC_TABLE=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(bytes){let c=0xFFFFFFFF;for(let i=0;i<bytes.length;i++)c=CRC_TABLE[(c^bytes[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files){ /* files: [{name,data:Uint8Array}] stored (no compression) */
+  const enc=new TextEncoder(),chunks=[],central=[];let offset=0;
+  const u16=n=>new Uint8Array([n&255,(n>>8)&255]);
+  const u32=n=>new Uint8Array([n&255,(n>>8)&255,(n>>16)&255,(n>>24)&255]);
+  for(const f of files){const name=enc.encode(f.name),crc=crc32(f.data);
+    const local=[u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(crc),u32(f.data.length),u32(f.data.length),u16(name.length),u16(0),name,f.data];
+    local.forEach(c=>{chunks.push(c);offset+=c.length});
+    central.push({name,crc,size:f.data.length,offset:offset-local.reduce((a,c)=>a+c.length,0)})}
+  const cdStart=offset;
+  for(const c of central){const rec=[u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),u32(c.crc),u32(c.size),u32(c.size),u16(c.name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(c.offset),c.name];
+    rec.forEach(x=>{chunks.push(x);offset+=x.length})}
+  chunks.push(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(offset-cdStart),u32(cdStart),u16(0));
+  const total=chunks.reduce((a,c)=>a+c.length,0),out=new Uint8Array(total);let p=0;
+  for(const c of chunks){out.set(c,p);p+=c.length}return out}
+async function zipReadEntry(bytes,want){
+  const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let eocd=-1;for(let i=bytes.length-22;i>=Math.max(0,bytes.length-66000);i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
+  if(eocd<0)throw new Error("Not a valid .docx file");
+  const count=dv.getUint16(eocd+10,true);let p=dv.getUint32(eocd+16,true);
+  const dec=new TextDecoder();
+  for(let i=0;i<count;i++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),compSize=dv.getUint32(p+20,true);
+    const nameLen=dv.getUint16(p+28,true),extraLen=dv.getUint16(p+30,true),commentLen=dv.getUint16(p+32,true);
+    const localOff=dv.getUint32(p+42,true);
+    const name=dec.decode(bytes.subarray(p+46,p+46+nameLen));
+    if(name===want){
+      const lNameLen=dv.getUint16(localOff+26,true),lExtraLen=dv.getUint16(localOff+28,true);
+      const start=localOff+30+lNameLen+lExtraLen,data=bytes.subarray(start,start+compSize);
+      if(method===0)return data.slice();
+      if(method===8){const ds=new DecompressionStream("deflate-raw");
+        return new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(ds)).arrayBuffer())}
+      throw new Error("Unsupported compression in this .docx")}
+    p+=46+nameLen+extraLen+commentLen}
+  throw new Error("Could not find document content in this .docx")}
+function docxFromParagraphs(paras){
+  const escXml=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const body=paras.map(p=>{
+    if(!p.text)return "<w:p/>";
+    const sz=Math.round((p.size||11)*2);
+    return `<w:p><w:r><w:rPr>${p.bold?"<w:b/>":""}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${escXml(p.text)}</w:t></w:r></w:p>`}).join("");
+  const document=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`;
+  const types=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`;
+  const rels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+  const enc=new TextEncoder();
+  return zipStore([{name:"[Content_Types].xml",data:enc.encode(types)},
+    {name:"_rels/.rels",data:enc.encode(rels)},
+    {name:"word/document.xml",data:enc.encode(document)}])}
+async function paragraphsFromDocx(bytes){
+  const xml=new TextDecoder().decode(await zipReadEntry(bytes,"word/document.xml"));
+  const unesc=s=>s.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCharCode(+n)).replace(/&amp;/g,"&");
+  const paras=[];
+  for(const pm of xml.matchAll(/<w:p[\s>][\s\S]*?<\/w:p>|<w:p\/>/g)){
+    const chunk=pm[0];let text="";
+    for(const tm of chunk.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>|<w:tab\/>|<w:br[^>]*\/>/g))
+      text+=tm[1]!==undefined?unesc(tm[1]):" ";
+    const szM=chunk.match(/<w:sz w:val="(\d+)"/);
+    paras.push({text:text.trim(),size:szM?Math.min(28,Math.max(9,+szM[1]/2)):11,bold:/<w:b[\s/>]/.test(chunk)})}
+  return paras}
+async function pdfjsLoad(){
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+  if(!window.pdfjsLib)throw new Error("PDF library failed to load");
+  pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  return pdfjsLib}
+RENDER.pdf2word=body=>pdfTool(body,"Drop a PDF to convert to Word",false,(ctl,files)=>{
+  ctl.innerHTML=`<p style="color:var(--muted);margin-top:14px">Converts the PDF text into an editable Word (.docx) document with headings and paragraphs. Scanned/image PDFs have no text layer — use the PDF Editor OCR for those first.</p>
+    <div class="btnrow"><button class="btn gold" id="go">⬇ Convert &amp; Download .docx</button></div>
+    <div class="result" id="out" hidden></div>`;
+  ctl.querySelector("#go").onclick=async()=>{
+    const out=ctl.querySelector("#out");out.hidden=false;out.textContent="Reading PDF text…";
+    try{const lib=await pdfjsLoad();
+      const doc=await lib.getDocument({data:new Uint8Array(await files[0].arrayBuffer())}).promise;
+      const paras=[];let words=0;
+      for(let i=1;i<=doc.numPages;i++){
+        const page=await doc.getPage(i),tc=await page.getTextContent();
+        const lines=new Map();
+        for(const it of tc.items){if(!it.str||!it.str.trim())continue;
+          const y=Math.round(it.transform[5]),size=Math.round(Math.hypot(it.transform[2],it.transform[3]))||11;
+          const key=[...lines.keys()].find(k=>Math.abs(k-y)<=2)??y;
+          if(!lines.has(key))lines.set(key,{y:key,size,parts:[]});
+          const ln=lines.get(key);ln.size=Math.max(ln.size,size);
+          ln.parts.push({x:it.transform[4],str:it.str})}
+        const sorted=[...lines.values()].sort((a,b)=>b.y-a.y);
+        let prevY=null;
+        for(const ln of sorted){
+          const text=ln.parts.sort((a,b)=>a.x-b.x).map(p=>p.str).join(" ").replace(/\s+/g," ").trim();
+          if(!text)continue;words+=text.split(/\s+/).length;
+          if(prevY!==null&&prevY-ln.y>ln.size*2.2)paras.push({text:""});
+          paras.push({text,size:Math.min(28,Math.max(9,ln.size)),bold:ln.size>=14});
+          prevY=ln.y}
+        if(i<doc.numPages)paras.push({text:""})}
+      if(!words)throw new Error("No text found in this PDF — it looks scanned. Open it in the PDF Editor and use OCR to Editable Objects first.");
+      const bytes=docxFromParagraphs(paras);
+      download(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}),baseName(files[0].name)+".docx");
+      out.innerHTML=`✅ Converted <b>${doc.numPages}</b> page(s), <b>${words}</b> words to Word. Downloaded ✓`;
+    }catch(e){out.innerHTML="❌ "+esc(e.message||"Could not convert this PDF.")}};
+});
+RENDER.word2pdf=body=>{
+  body.innerHTML=genericDrop("📘","Drop a Word (.docx) file",".docx or .txt — processed in your browser, never uploaded",".docx,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain",false)
+    +`<div class="work" hidden></div>`;
+  bindGeneric(body,f=>{
+    const file=f[0],work=body.querySelector(".work");work.hidden=false;
+    work.innerHTML=`<div class="filelist"><div><b>${esc(file.name)}</b><span>${fmtBytes(file.size)}</span></div></div>
+      <div class="btnrow"><button class="btn gold" id="go">⬇ Convert &amp; Download PDF</button></div>
+      <div class="result" id="out" hidden></div>`;
+    work.querySelector("#go").onclick=async()=>{
+      const out=work.querySelector("#out");out.hidden=false;out.textContent="Converting…";
+      try{let paras;
+        if(/\.txt$/i.test(file.name))paras=(await file.text()).split(/\r?\n/).map(t=>({text:t.trim(),size:11}));
+        else paras=await paragraphsFromDocx(new Uint8Array(await file.arrayBuffer()));
+        const lines=paras.map(p=>({text:p.text||" ",size:p.size||11,bold:!!p.bold,gap:(p.size||11)*1.5}));
+        if(!lines.some(l=>l.text.trim()))throw new Error("No text found in this document.");
+        download(buildTextPdf(lines,baseName(file.name)),baseName(file.name)+".pdf");
+        out.innerHTML=`✅ Converted <b>${paras.filter(p=>p.text).length}</b> paragraph(s) to PDF. Downloaded ✓`;
+      }catch(e){out.innerHTML="❌ "+esc(e.message||"Could not convert this file. Only .docx and .txt are supported.")}};
+    work.scrollIntoView({behavior:"smooth",block:"nearest"})});
+};
+RENDER.pdfcompress=body=>pdfTool(body,"Drop a PDF to compress",false,(ctl,files)=>{
+  ctl.innerHTML=`<label class="f">Compression level</label><select id="lvl">
+      <option value="light">Light — keep text selectable, smallest change</option>
+      <option value="balanced" selected>Balanced — much smaller, good quality</option>
+      <option value="strong">Strong — smallest size</option></select>
+    <p style="color:var(--muted)">Balanced/Strong rebuild pages as optimized images (best for scanned PDFs and sharing); text will not be selectable in those modes.</p>
+    <div class="btnrow"><button class="btn gold" id="go">🗜️ Compress &amp; Download PDF</button></div>
+    <div class="result" id="out" hidden></div>`;
+  ctl.querySelector("#go").onclick=async()=>{
+    const out=ctl.querySelector("#out"),lvl=ctl.querySelector("#lvl").value;
+    out.hidden=false;out.textContent="Compressing…";
+    try{const {PDFDocument}=await pdfLib();let bytes;
+      if(lvl==="light"){
+        const doc=await PDFDocument.load(await files[0].arrayBuffer(),{ignoreEncryption:true});
+        doc.setTitle(doc.getTitle()||baseName(files[0].name));
+        bytes=await doc.save({useObjectStreams:true,addDefaultPage:false});
+      }else{
+        const lib=await pdfjsLoad();
+        const src=await lib.getDocument({data:new Uint8Array(await files[0].arrayBuffer())}).promise;
+        const outDoc=await PDFDocument.create();
+        const scale=lvl==="strong"?1.15:1.6,quality=lvl==="strong"?.55:.72;
+        for(let i=1;i<=src.numPages;i++){
+          out.textContent=`Compressing page ${i} of ${src.numPages}…`;
+          const page=await src.getPage(i),vp1=page.getViewport({scale:1}),vp=page.getViewport({scale});
+          const c=document.createElement("canvas");c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+          const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height);
+          await page.render({canvasContext:x,viewport:vp}).promise;
+          const jpg=await canvasBlob(c,"image/jpeg",quality);
+          const img=await outDoc.embedJpg(new Uint8Array(await jpg.arrayBuffer()));
+          const p=outDoc.addPage([vp1.width,vp1.height]);
+          p.drawImage(img,{x:0,y:0,width:vp1.width,height:vp1.height})}
+        bytes=await outDoc.save({useObjectStreams:true})}
+      if(bytes.length>=files[0].size&&lvl!=="light"){
+        const doc=await PDFDocument.load(await files[0].arrayBuffer(),{ignoreEncryption:true});
+        const light=await doc.save({useObjectStreams:true,addDefaultPage:false});
+        if(light.length<bytes.length)bytes=light}
+      download(new Blob([bytes],{type:"application/pdf"}),baseName(files[0].name)+"-compressed.pdf");
+      const pct=Math.round((1-bytes.length/files[0].size)*100);
+      out.innerHTML=`✅ ${fmtBytes(files[0].size)} → <span class="big-num">${fmtBytes(bytes.length)}</span> (${pct>0?pct+"% smaller":"already optimized — kept smallest result"}). Downloaded ✓`;
+    }catch(e){out.innerHTML="❌ "+esc(e.message||"Could not compress this PDF.")}};
+});
+function fixedConvert(body,toType,ext,label){
+  return imageTool(body,`
+    ${toType==="image/jpeg"?`<label class="f">Quality: <b id="qv">92</b>%</label><input type="range" id="q" min="10" max="100" value="92">`:""}
+    <div class="btnrow"><button class="btn gold" id="dl">⬇ Download ${label}</button></div>`,
+    (w,img,file)=>{
+      const q=w.querySelector("#q");if(q)q.oninput=()=>w.querySelector("#qv").textContent=q.value;
+      w.querySelector("#dl").onclick=async()=>{
+        const c=document.createElement("canvas");c.width=img.naturalWidth;c.height=img.naturalHeight;
+        const x=c.getContext("2d");
+        if(toType==="image/jpeg"){x.fillStyle="#fff";x.fillRect(0,0,c.width,c.height)}
+        x.drawImage(img,0,0);
+        download(await canvasBlob(c,toType,q?q.value/100:undefined),baseName(file.name)+"."+ext);
+        toast("Downloaded ✓")};
+    })}
+RENDER.jpg2png=body=>fixedConvert(body,"image/png","png","PNG");
+RENDER.png2jpg=body=>fixedConvert(body,"image/jpeg","jpg","JPG");
+RENDER.enhance=body=>imageTool(body,`
+  <label class="f">Preset</label><div class="row">
+    <button class="btn ghost" data-preset="auto">✨ Auto Enhance</button>
+    <button class="btn ghost" data-preset="vivid">🌈 Vivid</button>
+    <button class="btn ghost" data-preset="portrait">🧑 Portrait</button>
+    <button class="btn ghost" data-preset="bw">⬛ B&amp;W Pro</button></div>
+  <div class="row"><div><label class="f">Brightness <b id="bv">0</b></label><input type="range" id="br" min="-60" max="60" value="0"></div>
+  <div><label class="f">Contrast <b id="cv">0</b></label><input type="range" id="ct" min="-60" max="80" value="0"></div></div>
+  <div class="row"><div><label class="f">Saturation <b id="sv">0</b></label><input type="range" id="sa" min="-100" max="100" value="0"></div>
+  <div><label class="f">Sharpness <b id="shv">0</b></label><input type="range" id="sh" min="0" max="100" value="0"></div></div>
+  <label class="f">Upscale</label><select id="up"><option value="1">Original size</option><option value="2">2× upscale (HD)</option></select>
+  <div id="enh-res"></div>
+  <div class="btnrow"><button class="btn gold" id="dl">⬇ Download Enhanced Photo</button></div>`,
+  (w,img,file)=>{
+    const PRESETS={auto:{br:6,ct:18,sa:14,sh:45},vivid:{br:2,ct:24,sa:45,sh:55},
+      portrait:{br:10,ct:8,sa:8,sh:25},bw:{br:4,ct:30,sa:-100,sh:50}};
+    let result=null;
+    function render(){
+      const br=+w.querySelector("#br").value,ct=+w.querySelector("#ct").value,
+            sa=+w.querySelector("#sa").value,sh=+w.querySelector("#sh").value,
+            up=+w.querySelector("#up").value;
+      w.querySelector("#bv").textContent=br;w.querySelector("#cv").textContent=ct;
+      w.querySelector("#sv").textContent=sa;w.querySelector("#shv").textContent=sh;
+      const scale=Math.min(up,4096/Math.max(img.naturalWidth,img.naturalHeight));
+      const W=Math.round(img.naturalWidth*scale),H=Math.round(img.naturalHeight*scale);
+      const c=document.createElement("canvas");c.width=W;c.height=H;
+      const x=c.getContext("2d");x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+      x.filter=`brightness(${1+br/100}) contrast(${1+ct/100}) saturate(${1+sa/100})`;
+      x.drawImage(img,0,0,W,H);x.filter="none";
+      if(sh>0){ /* unsharp convolution */
+        const src=x.getImageData(0,0,W,H),dst=x.createImageData(W,H);
+        const a=sh/100,k=[0,-a,0,-a,1+4*a,-a,0,-a,0],sp=src.data,dp=dst.data;
+        for(let yy=0;yy<H;yy++)for(let xx=0;xx<W;xx++){
+          const idx=(yy*W+xx)*4;
+          for(let ch=0;ch<3;ch++){let sum=0,ki=0;
+            for(let ky=-1;ky<=1;ky++)for(let kx=-1;kx<=1;kx++){
+              const px=Math.min(W-1,Math.max(0,xx+kx)),py=Math.min(H-1,Math.max(0,yy+ky));
+              sum+=sp[(py*W+px)*4+ch]*k[ki++]}
+            dp[idx+ch]=Math.min(255,Math.max(0,sum))}
+          dp[idx+3]=sp[idx+3]}
+        x.putImageData(dst,0,0)}
+      result=c;c.className="preview";c.style.maxHeight="460px";
+      const res=w.querySelector("#enh-res");res.innerHTML="";res.appendChild(c)}
+    w.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>{
+      const p=PRESETS[b.dataset.preset];
+      w.querySelector("#br").value=p.br;w.querySelector("#ct").value=p.ct;
+      w.querySelector("#sa").value=p.sa;w.querySelector("#sh").value=p.sh;render()});
+    ["#br","#ct","#sa","#sh","#up"].forEach(s=>w.querySelector(s).oninput=render);
+    /* start with Auto Enhance applied */
+    w.querySelector('[data-preset="auto"]').click();
+    w.querySelector("#dl").onclick=async()=>{if(result){
+      download(await canvasBlob(result,"image/jpeg",.94),baseName(file.name)+"-enhanced.jpg");
+      toast("Enhanced photo downloaded ✓")}};
+  });
+RENDER.whatsappdp=body=>imageTool(body,`
+  <label class="f">Make</label><select id="mode">
+    <option value="dp">WhatsApp DP — square 1080×1080</option>
+    <option value="status">WhatsApp Status — full screen 1080×1920</option></select>
+  <label class="f">Caption text (optional, Status only)</label>
+  <input type="text" id="cap" placeholder="e.g. Eid Mubarak ✨" maxlength="60">
+  <div id="wa-res"></div>
+  <div class="btnrow"><button class="btn gold" id="dl">⬇ Download</button></div>`,
+  (w,img,file)=>{
+    let result=null;
+    function render(){
+      const mode=w.querySelector("#mode").value;
+      const W=1080,H=mode==="dp"?1080:1920;
+      const c=document.createElement("canvas");c.width=W;c.height=H;
+      const x=c.getContext("2d");
+      if(mode==="status"){ /* blurred background fill */
+        const bs=Math.max(W/img.naturalWidth,H/img.naturalHeight);
+        x.filter="blur(40px) brightness(.75)";
+        x.drawImage(img,(W-img.naturalWidth*bs)/2,(H-img.naturalHeight*bs)/2,img.naturalWidth*bs,img.naturalHeight*bs);
+        x.filter="none";
+        const fs=Math.min(W/img.naturalWidth,H/img.naturalHeight);
+        x.drawImage(img,(W-img.naturalWidth*fs)/2,(H-img.naturalHeight*fs)/2,img.naturalWidth*fs,img.naturalHeight*fs);
+        const cap=w.querySelector("#cap").value.trim();
+        if(cap){x.font="bold 64px system-ui,sans-serif";x.textAlign="center";
+          x.shadowColor="rgba(0,0,0,.7)";x.shadowBlur=18;x.fillStyle="#fff";
+          x.fillText(cap,W/2,H-140,W-120)}
+      }else{ /* DP cover crop, centre */
+        const s=Math.max(W/img.naturalWidth,H/img.naturalHeight);
+        x.drawImage(img,(W-img.naturalWidth*s)/2,(H-img.naturalHeight*s)/2,img.naturalWidth*s,img.naturalHeight*s)}
+      result=c;c.className="preview";c.style.maxHeight="520px";
+      const res=w.querySelector("#wa-res");res.innerHTML="";res.appendChild(c)}
+    w.querySelector("#mode").onchange=render;
+    w.querySelector("#cap").oninput=render;
+    render();
+    w.querySelector("#dl").onclick=async()=>{if(result){
+      const mode=w.querySelector("#mode").value;
+      download(await canvasBlob(result,"image/jpeg",.94),mode==="dp"?"whatsapp-dp.jpg":"whatsapp-status.jpg");
+      toast("Downloaded ✓")}};
+  });
+RENDER.videotogif=body=>videoTool(body,"Drop a video to convert to GIF",(ctl,video,file)=>{
+  ctl.innerHTML=`<div class="row"><div><label class="f">Start (seconds)</label><input type="number" id="st" value="0" min="0" step="0.1"></div>
+    <div><label class="f">Length (seconds, max 15)</label><input type="number" id="len" value="5" min="0.5" max="15" step="0.5"></div></div>
+    <div class="row"><div><label class="f">GIF width</label><select id="gw">
+      <option value="320">320 px — small</option><option value="480" selected>480 px — recommended</option>
+      <option value="640">640 px — large</option></select></div>
+    <div><label class="f">Frames per second</label><select id="fps">
+      <option value="5">5 fps — tiny</option><option value="10" selected>10 fps — smooth</option>
+      <option value="15">15 fps — smoothest</option></select></div></div>
+    ${progressHTML}
+    <div class="btnrow"><button class="btn gold" id="go">🎞️ Convert &amp; Download GIF</button></div>
+    <div class="result" id="out" hidden></div><div id="gif-preview"></div>`;
+  ctl.querySelector("#go").onclick=async()=>{
+    const st=Math.max(0,+ctl.querySelector("#st").value||0);
+    const len=Math.min(15,Math.max(.5,+ctl.querySelector("#len").value||5));
+    const fps=+ctl.querySelector("#fps").value,width=+ctl.querySelector("#gw").value;
+    const height=Math.max(1,Math.round(width*video.videoHeight/video.videoWidth));
+    const total=Math.max(2,Math.round(len*fps));
+    const btn=ctl.querySelector("#go"),prog=ctl.querySelector("#prog"),out=ctl.querySelector("#out");
+    btn.disabled=true;prog.hidden=false;out.hidden=true;video.pause();video.controls=false;
+    try{const frames=[];
+      const c=document.createElement("canvas");c.width=width;c.height=height;
+      const x=c.getContext("2d");
+      for(let i=0;i<total;i++){
+        const t=Math.min(video.duration-.05,st+i/fps);
+        await new Promise((res,rej)=>{const to=setTimeout(res,2500);
+          video.onseeked=()=>{clearTimeout(to);res()};video.currentTime=t});
+        x.drawImage(video,0,0,width,height);
+        frames.push(x.getImageData(0,0,width,height).data);
+        ctl.querySelector("#pct").textContent=Math.round((i+1)/total*100)+"%"}
+      const blob=gifEncode(frames,width,height,Math.max(2,Math.round(100/fps)));
+      const url=URL.createObjectURL(blob);
+      ctl.querySelector("#gif-preview").innerHTML=`<img class="preview" src="${url}" alt="Your GIF">`;
+      download(blob,baseName(file.name)+".gif");
+      out.hidden=false;
+      out.innerHTML=`✅ GIF downloaded — ${total} frames · ${width}×${height} · ${fmtBytes(blob.size)}`;
+    }catch(e){out.hidden=false;out.innerHTML="❌ "+esc(e.message||"Could not convert this video.")}
+    btn.disabled=false;prog.hidden=true;video.controls=true};
+});
+RENDER.mp4tomp3=body=>{
+  body.innerHTML=genericDrop("🎧","Drop an MP4 (or any video/audio) file","Audio is extracted in your browser — never uploaded","video/*,audio/*,.mp4,.mov,.webm,.mkv",false)
+    +`<div class="work" hidden></div>`;
+  bindGeneric(body,f=>{
+    const file=f[0],work=body.querySelector(".work");work.hidden=false;
+    work.innerHTML=`<div class="filelist"><div><b>${esc(file.name)}</b><span>${fmtBytes(file.size)}</span></div></div>
+      <label class="f">MP3 quality</label><select id="br">
+        <option value="96">96 kbps — small</option>
+        <option value="128" selected>128 kbps — recommended</option>
+        <option value="192">192 kbps — high quality</option>
+        <option value="320">320 kbps — best</option></select>
+      ${progressHTML}
+      <div class="btnrow"><button class="btn gold" id="go">🎧 Extract &amp; Download MP3</button></div>
+      <div class="result" id="out" hidden></div>`;
+    work.querySelector("#go").onclick=async()=>{
+      const btn=work.querySelector("#go"),prog=work.querySelector("#prog"),out=work.querySelector("#out");
+      btn.disabled=true;prog.hidden=false;out.hidden=true;
+      try{
+        out.hidden=false;out.textContent="Decoding audio…";
+        const AC=window.AudioContext||window.webkitAudioContext;
+        const ctx=new AC();
+        const buffer=await ctx.decodeAudioData(await file.arrayBuffer());
+        out.textContent="Loading MP3 encoder…";
+        await loadScript("https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js");
+        if(!window.lamejs)throw new Error("MP3 encoder failed to load. Check your internet and try again.");
+        const channels=Math.min(2,buffer.numberOfChannels),rate=buffer.sampleRate;
+        const enc=new lamejs.Mp3Encoder(channels,rate,+work.querySelector("#br").value);
+        const toI16=f32=>{const o=new Int16Array(f32.length);
+          for(let i=0;i<f32.length;i++){const s=Math.max(-1,Math.min(1,f32[i]));o[i]=s<0?s*32768:s*32767}return o};
+        const left=toI16(buffer.getChannelData(0));
+        const right=channels>1?toI16(buffer.getChannelData(1)):null;
+        const parts=[],CHUNK=1152;
+        for(let i=0;i<left.length;i+=CHUNK){
+          const l=left.subarray(i,i+CHUNK);
+          const data=right?enc.encodeBuffer(l,right.subarray(i,i+CHUNK)):enc.encodeBuffer(l);
+          if(data.length)parts.push(new Uint8Array(data));
+          if(i%(CHUNK*200)===0){work.querySelector("#pct").textContent=Math.round(i/left.length*100)+"%";
+            await new Promise(r=>setTimeout(r,0))}}
+        const end=enc.flush();if(end.length)parts.push(new Uint8Array(end));
+        const blob=new Blob(parts,{type:"audio/mpeg"});
+        download(blob,baseName(file.name)+".mp3");
+        out.innerHTML=`✅ MP3 downloaded — ${Math.floor(buffer.duration/60)}:${String(Math.round(buffer.duration%60)).padStart(2,"0")} · ${fmtBytes(blob.size)}`;
+        ctx.close();
+      }catch(e){out.hidden=false;
+        out.innerHTML="❌ "+esc(e.message||"Could not extract audio from this file. Try an MP4 with standard AAC audio.")}
+      btn.disabled=false;prog.hidden=true};
+    work.scrollIntoView({behavior:"smooth",block:"nearest"})});
+};
+
 /* ---------- business tools ---------- */
 const money=n=>"₹"+Number(n||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 /* Self-contained A4 text PDF writer (no library/CDN needed, so Invoice,
@@ -1825,7 +3359,7 @@ RENDER.invoice=body=>{
     try{await textPdf(lines,invno.replace(/[^\w-]+/g,"-")+".pdf","Invoice "+invno);toast("Invoice PDF downloaded ✓")}
     catch(e){toast(e.message)}};
 };
-/* ---------- AI Resume Builder ---------- */
+/* ---------- Resume Builder (smart, rule-based) ---------- */
 /*RESUME-AI-START*/
 const RESUME_ROLE_SKILLS=[
   {keys:["software","developer","programmer","full stack","frontend","backend","web developer","app developer"],
@@ -2219,8 +3753,8 @@ RENDER.resume=body=>{
   <div class="resume-builder">
     <div class="resume-toolbar">
       <div>
-        <div class="resume-ai-badge">✨ AI Resume Builder</div>
-        <p>AI helps write and improve your resume. Choose a professional design, check the live A4 preview, then download the PDF.</p>
+        <div class="resume-ai-badge">✨ Smart Resume Builder</div>
+        <p>Smart writing helpers improve your resume on your device. Choose a professional design, check the live A4 preview, then download the PDF.</p>
       </div>
       <div class="resume-scorebox">
         <div class="resume-score-num"><span id="r-score">0</span><small>/100</small></div>
@@ -2260,17 +3794,17 @@ RENDER.resume=body=>{
         </div>
 
         <div class="resume-panel resume-ai-panel">
-          <h3>🤖 3. AI assistant</h3>
-          <p>Instant AI runs privately on your device. It improves only the details you provide — it does not invent jobs or achievements. Always review before sending.</p>
+          <h3>✨ 3. Smart assistant</h3>
+          <p>The smart assistant runs privately on your device (rule-based writing help, no AI model). It improves only the details you provide — it does not invent jobs or achievements. Always review before sending.</p>
           <div class="btnrow resume-ai-actions">
-            <button type="button" class="btn gold" id="r-ai-all">✨ AI Improve Everything</button>
+            <button type="button" class="btn gold" id="r-ai-all">✨ Smart Improve Everything</button>
             <button type="button" class="btn" id="r-ai-summary">Write Summary</button>
             <button type="button" class="btn" id="r-ai-skills">Suggest Skills</button>
             <button type="button" class="btn" id="r-ai-bullets">Improve Bullets</button>
           </div>
           <div id="r-ai-output" class="resume-ai-output" hidden></div>
-          <label class="f">Job description (optional — AI keyword match)</label>
-          <textarea id="r-job" class="resume-job" placeholder="Paste the job description here. AI will compare its keywords with your resume."></textarea>
+          <label class="f">Job description (optional — keyword match)</label>
+          <textarea id="r-job" class="resume-job" placeholder="Paste the job description here. The tool will compare its keywords with your resume."></textarea>
           <div class="btnrow"><button type="button" class="btn ghost" id="r-match">🎯 Analyze Job Match</button></div>
           <div id="r-match-output" class="resume-ai-output" hidden></div>
         </div>
@@ -2278,7 +3812,7 @@ RENDER.resume=body=>{
         <div class="resume-panel">
           <h3>4. Resume content</h3>
           <label class="f">Professional summary</label>
-          <textarea data-rf="summary" class="resume-short" placeholder="2–4 lines about your experience, strengths and goal. Or tap AI Write Summary."></textarea>
+          <textarea data-rf="summary" class="resume-short" placeholder="2–4 lines about your experience, strengths and goal. Or tap Write Summary."></textarea>
           <label class="f">Skills (comma separated)</label>
           <textarea data-rf="skills" class="resume-skills" placeholder="Communication, MS Excel, Customer Service, Teamwork"></textarea>
           <label class="f">Experience</label>
@@ -2344,7 +3878,7 @@ RENDER.resume=body=>{
     const contact=[d.email,d.phone,d.city,d.link].filter(Boolean);
     const contactHTML=contact.length?contact.map(c=>`<span>${esc(c)}</span>`).join(""):`<span>email@example.com</span><span>+91 98765 43210</span><span>Your City</span>`;
     const skillsHTML=skills.length?`<div class="rp-skills">${skills.map(s=>`<span>${esc(s)}</span>`).join("")}</div>`:
-      `<p class="rp-placeholder">Add your skills and AI will help you choose the best ones.</p>`;
+      `<p class="rp-placeholder">Add your skills and the tool will help you choose the best ones.</p>`;
     const sideSkills=skills.length?`<ul class="rp-side-list">${skills.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>`:skillsHTML;
     preview.className="resume-paper template-"+template;
     preview.style.setProperty("--resume-accent",accent);
@@ -2362,7 +3896,7 @@ RENDER.resume=body=>{
           <div class="rp-identity"><h2>${esc(name)}</h2><p>${esc(title)}</p><div class="rp-contact">${contactHTML}</div></div>
         </header>
         ${sectionHTML("Professional Summary",d.summary?`<p>${esc(d.summary)}</p>`:
-          `<p class="rp-placeholder">Your professional summary will appear here. Tap “AI Write Summary” to create one from your title and skills.</p>`)}
+          `<p class="rp-placeholder">Your professional summary will appear here. Tap “Write Summary” to create one from your title and skills.</p>`)}
         ${sectionHTML("Skills",skillsHTML,"rp-main-skills")}
         ${sectionHTML("Experience",d.exp?linesHTML(d.exp):
           `<h4>Job Title — Company</h4><div class="rp-bullet"><span></span><p>Add your work, achievements and measurable results.</p></div>`)}
@@ -2413,7 +3947,7 @@ RENDER.resume=body=>{
     return true;
   }
   body.querySelector("#r-ai-summary").onclick=()=>{
-    if(applySummary()){refresh();showAI("<strong>✅ Professional summary created.</strong><p>Review it and make sure every line is true for you.</p>");toast("AI summary ready ✓")}
+    if(applySummary()){refresh();showAI("<strong>✅ Professional summary created.</strong><p>Review it and make sure every line is true for you.</p>");toast("Summary ready ✓")}
   };
   body.querySelector("#r-ai-skills").onclick=showSkillSuggestions;
   body.querySelector("#r-ai-bullets").onclick=()=>{
@@ -2435,10 +3969,10 @@ RENDER.resume=body=>{
     refresh();
     const scored=resumeScore(data());
     const tips=scored.checks.filter(c=>!c.ok).slice(0,3).map(c=>`<li>${esc(c.tip)}</li>`).join("");
-    showAI(`<strong>✨ AI improvement complete — score ${scored.score}/100</strong>
-      <p>AI ${changes.length?changes.join(", "):"checked your resume"}.</p>
+    showAI(`<strong>✨ Smart improvement complete — score ${scored.score}/100</strong>
+      <p>Smart assistant ${changes.length?changes.join(", "):"checked your resume"}.</p>
       ${tips?`<p><strong>Next improvements:</strong></p><ul>${tips}</ul>`:"<p>Your resume covers the professional checklist. Review it once before sending.</p>"}`);
-    toast("AI resume improved ✓");
+    toast("Resume improved ✓");
   };
   body.querySelector("#r-match").onclick=()=>{
     const jd=body.querySelector("#r-job").value.trim(),d=data();
@@ -2644,7 +4178,7 @@ RENDER.ocr=body=>imageTool(body,`
 RENDER.speech2text=body=>{
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   body.innerHTML=`
-    <p style="color:var(--muted);line-height:1.6">Tap Start and speak. Works best in Chrome. Depending on your browser, speech recognition may use its online speech service.</p>
+    <p style="color:var(--muted);line-height:1.6">Tap Start and speak. Works best in Chrome. Privacy note: depending on your browser, speech recognition may send your audio to the browser's online speech service (this happens in Chrome) — unlike most 1QTools, this tool is not fully offline.</p>
     <label class="f">Language</label><select id="lang">
       <option value="en-IN">English (India)</option>
       <option value="hi-IN">Hindi</option>
@@ -2750,7 +4284,7 @@ const CHAT_EXPLAIN={
   "password":"A **strong password** is long (16+ characters), unique for every account, and mixes letters, numbers and symbols. Generate one with our [Password Generator](#/tool/password) and store it in a password manager.",
   "upi":"**UPI (Unified Payments Interface)** is India's instant payment system. You pay using a UPI ID or by scanning a QR code from apps like PhonePe, Google Pay or Paytm — money moves bank-to-bank in seconds.",
   "invoice":"An **invoice** is a bill a seller gives a buyer listing items, quantities, tax (GST) and the total due. Create one free with our [Invoice Generator](#/tool/invoice).",
-  "resume":"A **resume** is a one-page summary of your skills, experience and education for a job application. Keep it clean, measurable and honest. Build one with our [AI Resume Builder](#/tool/resume) — AI summary, skill suggestions, professional templates and designed PDF.",
+  "resume":"A **resume** is a one-page summary of your skills, experience and education for a job application. Keep it clean, measurable and honest. Build one with our [Resume Builder](#/tool/resume) — smart summary writer, skill suggestions, professional templates and designed PDF.",
 };
 const CHAT_JOKES=[
   "Why do programmers prefer dark mode? Because light attracts bugs. 🐛",
@@ -2764,9 +4298,9 @@ function chatReply(raw){
   const has=(...ws)=>ws.some(w=>low.includes(w));
   /* greetings / identity / help */
   if(/^(hi|hello|hey|namaste|salam|assalam|hii+|yo)\b/.test(low))
-    return "Hello! 👋 I'm the **1QTools AI assistant**, running privately on your device.\n\nI can:\n• Answer questions and explain topics\n• Write emails, applications, captions and messages\n• Calculate — maths, GST, EMI, BMI, percentages\n• Summarize or fix grammar of your text\n• Suggest business ideas\n\nTry a suggestion below, or tap **Load AI Model** for a real on-device language model.";
+    return "Hello! 👋 I'm the **1QTools instant assistant** (fast built-in help, no AI model), running privately on your device.\n\nI can:\n• Answer questions and explain topics\n• Write emails, applications, captions and messages\n• Calculate — maths, GST, EMI, BMI, percentages\n• Summarize or fix grammar of your text\n• Suggest business ideas\n\nTry a suggestion below, or tap **Load AI Model** for a real on-device language model.";
   if(has("who are you","your name","tum kaun","aap kaun"))
-    return "I'm the **1QTools AI assistant** by **1QUANT**. I run on your device, so your chat stays private. Ask me to write, calculate, summarize or explain something.";
+    return "I'm the **1QTools instant assistant** by **1QUANT** — built-in on-device help; tap **Load AI Model** for a real AI language model. I run on your device, so your chat stays private. Ask me to write, calculate, summarize or explain something.";
   if(has("what can you do","help me","your features","kya kar sakte"))
     return "Here's what I can do:\n\n• **Write** — \"Write an email for leave\", \"Instagram caption for a hotel\"\n• **Calculate** — \"18% GST on 10000\", \"EMI for 5 lakh loan at 10% for 5 years\", \"1250 + 340 * 2\"\n• **Summarize** — \"Summarize:\" followed by long text\n• **Fix grammar** — \"Fix grammar: i dont has teh time\"\n• **Explain** — \"What is SEO?\", \"Explain GST\"\n• **Ideas** — \"Business ideas for a small hotel\"\n• **Tools** — \"I want to compress an image\"\n\nFor open-ended chat, tap **Load AI Model** — a real AI model then runs fully on your device.";
   if(has("thank","shukriya","dhanyavad"))return "You're welcome! 😊 Anything else I can help with?";
@@ -2786,7 +4320,7 @@ function chatReply(raw){
     ["audio trim","audiotrim"],["speech to text","speech2text"]];
   if(has("i want to","i need to","how to","tool for","which tool")){
     for(const[k,id]of toolHints)if(low.includes(k)){const t=byId(id);
-      return `Use our free **${t.name}** tool: [Open ${t.name}](#/tool/${id})\n\n${t.desc} It runs in your browser — your file is never uploaded.`}}
+      return `Use our free **${t.name}** tool: [Open ${t.name}](#/tool/${id})\n\n${t.desc} Most 1QTools run in your browser, so your files stay on your device.`}}
   /* summarize / grammar */
   const sumMatch=text.match(/^(summar(?:ize|ise|y)|tldr)\s*[:\-]?\s*([\s\S]+)$/i);
   if(sumMatch){const s=chatSummarize(sumMatch[2],3);
@@ -2795,7 +4329,7 @@ function chatReply(raw){
   if(gramMatch){const fixed=chatGrammar(gramMatch[2].trim());
     return "**Corrected text:**\n\n"+fixed+(fixed===gramMatch[2].trim()?"\n\n(No common mistakes found.)":"")}
   if(text.split(/\s+/).length>70){const s=chatSummarize(text,3);
-    if(s)return "That's a long text — here's a quick **summary**:\n\n"+s+"\n\nWant grammar fixing or keywords instead? Say \"Fix grammar:\" or open the [AI Keyword Extractor](#/tool/keywords)."}
+    if(s)return "That's a long text — here's a quick **summary**:\n\n"+s+"\n\nWant grammar fixing or keywords instead? Say \"Fix grammar:\" or open the [Keyword Extractor](#/tool/keywords)."}
   /* calculators */
   let m;
   if(m=low.match(/(\d+(?:\.\d+)?)\s*(?:%|percent)\s+of\s+([\d,]+(?:\.\d+)?)/)){
@@ -2827,8 +4361,9 @@ function chatReply(raw){
   /* password / uuid / slug */
   if(has("generate password","strong password","new password")){
     const chars="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*?";
-    let pw="";const arr=new Uint32Array(16);crypto.getRandomValues(arr);
-    arr.forEach(n=>pw+=chars[n%chars.length]);
+    let pw="";const limit=Math.floor(4294967296/chars.length)*chars.length;
+    while(pw.length<16){const arr=new Uint32Array(32);crypto.getRandomValues(arr);
+      for(const n of arr){if(n<limit&&pw.length<16)pw+=chars[n%chars.length]}}
     return "Here's a strong 16-character password:\n\n`"+pw+"`\n\nDon't reuse it anywhere. More options in the [Password Generator](#/tool/password).";}
   if(has("uuid","guid"))return "Here's a fresh UUID:\n\n`"+(crypto.randomUUID?crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&0x3|0x8)).toString(16)}))+"`";
   const slugMatch=text.match(/slug\s*(?:for|of|:)?\s+(.+)/i);
@@ -2882,9 +4417,9 @@ function chatFormat(t){
 /* ---------- backlink generator ---------- */
 RENDER.backlink=body=>{
   body.innerHTML=`
-    <p style="color:var(--muted);line-height:1.65;margin-top:0">Enter your website URL and tap <b>✨ AI Auto Fill</b> — it fetches the public website details and fills the form. Then get <b>direct free submit links</b> (no Google search), a ready-to-paste listing for each site, HTML/Markdown/BBCode snippets, anchor text, guest-post pitches and outreach emails.</p>
+    <p style="color:var(--muted);line-height:1.65;margin-top:0">Enter your website URL and tap <b>✨ Auto Fill</b> — it fetches the public website details and fills the form. Then get <b>direct free submit links</b> (no Google search), a ready-to-paste listing for each site, HTML/Markdown/BBCode snippets, anchor text, guest-post pitches and outreach emails.</p>
     <div class="row">
-      <div><label class="f" for="bl-url">Your website URL</label><div class="backlink-url-row"><input type="text" id="bl-url" placeholder="https://yourwebsite.com" autocomplete="url" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" class="btn gold backlink-ai-btn" id="bl-autofill">✨ AI Auto Fill</button></div><small class="backlink-ai-note">Paste the URL and tap AI Auto Fill. Brand, keyword, niche, location and description will be fetched from the public website.</small><div class="backlink-ai-status" id="bl-ai-status" aria-live="polite" hidden></div></div>
+      <div><label class="f" for="bl-url">Your website URL</label><div class="backlink-url-row"><input type="text" id="bl-url" placeholder="https://yourwebsite.com" autocomplete="url" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="button" class="btn gold backlink-ai-btn" id="bl-autofill">✨ Auto Fill</button></div><small class="backlink-ai-note">Paste the URL and tap Auto Fill. Brand, keyword, niche, location and description will be fetched from the public website.</small><div class="backlink-ai-status" id="bl-ai-status" aria-live="polite" hidden></div></div>
       <div><label class="f" for="bl-brand">Brand / website name</label><input type="text" id="bl-brand" placeholder="Your Brand"></div>
     </div>
     <div class="row">
@@ -2899,7 +4434,8 @@ RENDER.backlink=body=>{
     <textarea id="bl-desc" placeholder="What does your website offer, and who is it for?"></textarea>
     <div class="btnrow"><button class="btn gold" id="bl-generate">🔗 Generate Backlinks</button>
     <button class="btn ghost" id="bl-sample">Use Sample</button></div>
-    <div class="result" id="bl-status" aria-live="polite">Paste your website URL and tap ✨ AI Auto Fill, or fill the details manually.</div>
+    <div class="result" id="bl-status" aria-live="polite">Paste your website URL and tap ✨ Auto Fill, or fill the details manually.</div>
+    <p style="color:var(--muted);line-height:1.65;font-size:14px">⚠️ <b>Use responsibly:</b> submit only to quality, relevant directories, one by one, by hand. This tool never auto-submits anything and does not create backlinks for you. Mass, automated or spammy link building can get a website penalised by Google — no ranking or backlink is guaranteed.</p>
     <div id="bl-output"></div>`;
 
   const q=s=>body.querySelector(s);
@@ -2959,7 +4495,7 @@ RENDER.backlink=body=>{
       btn.disabled=true;
       btn.innerHTML="✨ Fetching website…";
       if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
-      setStatus("🤖 <b>AI is reading your website…</b> Fetching brand, keyword, niche and description.","");
+      setStatus("🔎 <b>Reading your website…</b> Fetching brand, keyword, niche and description.","");
       const attempt=async endpoint=>{
         const controller=typeof AbortController!=="undefined"?new AbortController():null;
         const timer=controller?setTimeout(()=>controller.abort(),20000):null;
@@ -2976,7 +4512,7 @@ RENDER.backlink=body=>{
           let data={};
           try{data=JSON.parse(text);}catch(e){}
           if(!response.ok||!data.ok){
-            const err=new Error(data.error||"AI could not fetch this website. Check the URL or fill the form manually.");
+            const err=new Error(data.error||"Could not fetch this website. Check the URL or fill the form manually.");
             err.status=response.status;
             throw err;
           }
@@ -2996,22 +4532,22 @@ RENDER.backlink=body=>{
       const fields=data.fields||{};
       const filled=fillFields(fields);
       const host=new URL(fields.url||url.href).hostname.replace(/^www\./,"");
-      setStatus(`✅ <b>AI Auto Fill complete.</b> ${filled} fields filled from <b>${esc(host)}</b>. Review the details below, then tap Generate Backlinks.`,"ok");
-      toast("AI Auto Fill complete ✓");
+      setStatus(`✅ <b>Auto Fill complete.</b> ${filled} fields filled from <b>${esc(host)}</b>. Review the details below, then tap Generate Backlinks.`,"ok");
+      toast("Auto Fill complete ✓");
     }catch(e){
-      const message=e&&e.name==="AbortError"?"Website took too long to respond. Tap AI Auto Fill again or fill the form manually.":
-        (e.message||"AI could not fetch this website. Fill the form manually.");
+      const message=e&&e.name==="AbortError"?"Website took too long to respond. Tap Auto Fill again or fill the form manually.":
+        (e.message||"Could not fetch this website. Fill the form manually.");
       if(url&&(!e.status||e.status>=500||e.status===429)){
         const host=url.hostname.replace(/^www\./,"");
         const brand=titleCase(host.split(".")[0].replace(/[-_]+/g," "));
         const filled=fillFields({url:url.href,brand:brand,
           campaign:host.split(".")[0].replace(/[^a-z0-9]+/gi,"-").toLowerCase()+"-backlinks",
           description:brand+" — visit the official website "+host+" to learn more."});
-        setStatus(`⚠️ <b>Website details could not be fetched.</b> ${esc(message)} Basic details (${filled} fields) were filled from the domain — add keyword/niche below, or tap AI Auto Fill again.`,"warn");
+        setStatus(`⚠️ <b>Website details could not be fetched.</b> ${esc(message)} Basic details (${filled} fields) were filled from the domain — add keyword/niche below, or tap Auto Fill again.`,"warn");
         toast("Basic details filled — check below");
       }else{
         setStatus("❌ "+esc(message),"err");
-        toast("AI Auto Fill failed — see message");
+        toast("Auto Fill failed — see message");
         if(!url)q("#bl-url").focus();
       }
     }finally{
@@ -3193,7 +4729,7 @@ RENDER.aichat=body=>{
         <button class="btn ghost chat-mini" id="chat-clear">🗑 Clear</button>
       </div>
     </div>
-    <p class="chat-note">Instant mode answers immediately on your device. <strong>Load AI Model</strong> downloads a real AI language model (SmolLM2, ~140 MB — use Wi-Fi) that then chats fully on your device; it is cached for next time. A small model can make mistakes — verify important facts. Your chat is never sent to a server.</p>
+    <p class="chat-note">Instant mode is built-in rule-based help (not an AI model) and answers immediately on your device. <strong>Load AI Model</strong> downloads a real AI language model (SmolLM2, ~140 MB — use Wi-Fi) that then chats fully on your device; it is cached for next time. A small model can make mistakes — verify important facts. Your chat is never sent to a server.</p>
     <div class="chat-box" id="chat-box" aria-live="polite"></div>
     <div class="chat-chips" id="chat-chips"></div>
     <div class="chat-inputrow">
@@ -3222,7 +4758,7 @@ RENDER.aichat=body=>{
   function showHistory(){
     box.innerHTML="";
     if(!history.length){
-      addMsg("assistant","Hello! 👋 I'm your **1QTools AI assistant**. Ask me to write an email, calculate GST/EMI, summarize text, explain a topic or give business ideas.\n\nFor open-ended chat, tap **Load AI Model** above.",false);
+      addMsg("assistant","Hello! 👋 I'm your **1QTools instant assistant** (built-in help; load the AI model for real AI chat). Ask me to write an email, calculate GST/EMI, summarize text, explain a topic or give business ideas.\n\nFor open-ended chat, tap **Load AI Model** above.",false);
     }else history.forEach(h=>addMsg(h.role,h.content,false));
   }
   showHistory();
@@ -3379,3 +4915,13 @@ RENDER.aichat=body=>{
 })();
 
 route();
+/* Initial load only: layout shift (ads/fonts/grid render) must not drag
+   the page down. Pin to top briefly; any real user scroll cancels it. */
+(function(){let pinned=true;
+const cancel=()=>{pinned=false};
+["wheel","touchmove","keydown","pointerdown"].forEach(ev=>window.addEventListener(ev,cancel,{passive:true,once:true}));
+const pin=()=>{if(pinned&&window.scrollY>0)scrollTopNow()};
+requestAnimationFrame(pin);
+window.addEventListener("load",()=>{pin();setTimeout(pin,150);setTimeout(()=>{pin();pinned=false},600)});
+setTimeout(()=>{pinned=false},2500);
+})();

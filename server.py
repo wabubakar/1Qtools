@@ -3,6 +3,7 @@
 
 Run a cloned copy of 1QTools:
 
+    pip install -r requirements.txt   # ML-DSA-87 verification library
     python3 build_seo.py     # generate dist/ tool pages
     python3 server.py        # serve on PORT (default 8080)
 
@@ -31,7 +32,7 @@ RECHECK_SECONDS = 300
 # Pin of the official licence module. Deleting or editing licence.py (or
 # this gate) breaks the hash chain in licence.INTEGRITY and the process
 # crashes permanently instead of running unlicensed.
-EXPECTED_LICENCE_SHA256 = "d0c11b47e4034a5a4c8bcd3e9d6fc551fc383d1316c5ff6a2686173289153244"
+EXPECTED_LICENCE_SHA256 = "30bf914c878e754fff7be29473fcd9bdda217b3259d179501c3d7bd469d252bb"
 
 _state = {"valid": False, "status": "checking", "message": "", "last_check": 0}
 _lock = threading.Lock()

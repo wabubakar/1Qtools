@@ -1,0 +1,3 @@
+# 1QTools licence verification (ML-DSA-87, FIPS 204) — pure Python, no RSA.
+# Needed to run a cloned copy:  pip install -r requirements.txt
+dilithium-py>=1.5,<2
